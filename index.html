@@ -750,7 +750,7 @@ section[id],#payment{scroll-margin-top:76px}
         <div class="addr-main">
           <div class="addr-card">
             <h3>地址</h3>
-            <p class="big-addr">荃灣德士古道 62–70 號<br>寶業大廈 11 樓 A 座 4B 室</p>
+            <p class="big-addr">荃灣德士古道 62–70 號<br>寶業大廈 A座11樓4B室</p>
             <a class="btn ghost small" href="https://qubypui.github.io/fitnessherostudio/FitnessHero_Guide.pdf" target="_blank" rel="noopener">下載路線指引 PDF</a>
           </div>
           <div class="map-wrap">
@@ -832,7 +832,7 @@ section[id],#payment{scroll-margin-top:76px}
   <div class="wrap cols">
     <div>
       <b>FITNESS HERO</b>
-      <p>荃灣德士古道 62–70 號寶業大廈 11 樓 A 座 4B 室</p>
+      <p>荃灣德士古道 62–70 號寶業大廈 A座11樓4B室</p>
       <p>Instagram @fitnesshero_quby</p>
     </div>
     <div>
@@ -1067,6 +1067,7 @@ function fhSetAmountHints(scope, price, emptyText) {
 
   // Tsuen Wan classes only (San Po Kong books via WhatsApp 6699 2116).
   function classesFor(date) {
+    if (date.getFullYear() === 2026 && date.getMonth() === 11 && date.getDate() === 31) return [];
     switch (date.getDay()) {
       case 1: return [
         {time: '19:15', label: 'Ubound 彈床', course: 'Ubound 彈床 (Jump)', sub: '荃灣'},
@@ -1145,7 +1146,7 @@ function fhSetAmountHints(scope, price, emptyText) {
     if (!classes.length) {
       var rest = document.createElement('div');
       rest.className = 'rest-day';
-      rest.textContent = '星期六休息，冇課堂。揀其他日子啦。';
+      rest.textContent = '休息，冇課堂。揀其他日子啦。';
       classList.appendChild(rest);
       return;
     }
@@ -1233,7 +1234,7 @@ function fhSetAmountHints(scope, price, emptyText) {
       (function(d){
         var isPast = d < today;
         var isToday = d.getTime() === today.getTime();
-        var isRest = d.getDay() === 6;
+        var isRest = d.getDay() === 6 || (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 31);
         var isSelected = currentDate && dateKey(d) === dateKey(currentDate);
         var btn = document.createElement('button');
         btn.type = 'button';
