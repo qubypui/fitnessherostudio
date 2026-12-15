@@ -190,6 +190,7 @@ function renderStudent(card){
   let html='<div class="card"><div class="row"><div><h1 style="margin:0">'+esc(card.student.name)+'</h1><div class="muted">電子套票卡</div></div><button class="auto" onclick="logout()">登出</button></div>';
   html+='<p style="margin-top:18px"><span class="big">'+card.totalRemaining+'</span> <b>堂剩餘</b></p>';
   if(card.nextExpiry)html+='<p>最近到期日：<b>'+esc(card.nextExpiry)+'</b></p>';
+  if(card.unpaidFeeTotal>0)html+='<div class="warn"><b>未付改期費：$'+card.unpaidFeeTotal+'</b><br><span class="small">即日改期費每筆 $50，請下次上堂前付清，唔該。</span></div>';
   const urgent=card.packages.find(function(p){return p.remaining>0&&p.daysLeft<=7;});
   if(urgent)html+='<div class="warn"><b>到期提示：</b>'+esc(urgent.label)+' '+expiryText(urgent)+'，記得預約上堂用埋佢。</div>';
   html+='</div>';
@@ -204,7 +205,7 @@ function renderStudent(card){
   html+='</div>';
   $('studentView').innerHTML=html;
 }
-function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設 PIN'}[a]||a;}
+function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設 PIN',RESCHEDULE_FEE:'即日改期費',FEE_PAID:'已收改期費'}[a]||a;}
 
 async function enterAdmin(){
   hideAll();$('adminView').classList.remove('hidden');$('adminNav').classList.remove('hidden');
@@ -295,13 +296,21 @@ function renderStudents(){
 }
 function studentAdminHtml(v){
   let html='<div class="item studentItem" data-search="'+esc((v.student.name+' '+v.student.phone).toLowerCase())+'">'+
-    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'</div></div>'+
+    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'</div>'+(v.unpaidFeeTotal>0?'<span class="badge red">未付改期費 $'+v.unpaidFeeTotal+'</span>':'')+'</div>'+
     '<button class="auto" onclick="toggleStudent(\''+v.student.id+'\')">管理</button></div>'+
     '<div id="student-'+v.student.id+'" class="'+(selectedStudentId===v.student.id?'':'hidden')+'">';
   v.packages.forEach(function(p){
     html+='<div class="item"><b>'+esc(p.label)+'</b> '+expiryText(p)+'<div class="small muted">剩 '+p.remaining+'/'+p.total+' 堂｜'+esc(p.startDate)+' 至 '+esc(p.expiryDate)+'｜已凍結 '+p.freezeDaysTotal+'/14 日</div>'+
       '<div class="actions"><button onclick="freezePackage(\''+p.id+'\')">旅行凍結</button></div></div>';
   });
+  html+='<h3>即日改期費 $50</h3>';
+  (v.unpaidFees||[]).forEach(function(f){
+    html+='<div class="item"><b>未付 $'+f.amount+'</b> <span class="small muted">'+esc(f.classDate)+(f.className?'｜'+esc(f.className):'')+(f.note?'｜'+esc(f.note):'')+'</span><div class="actions"><button class="primary" onclick="markFeePaid(\''+f.id+'\')">已收 $'+f.amount+'</button></div></div>';
+  });
+  html+='<label>取消課堂日期</label><input id="feeDate-'+v.student.id+'" type="date" value="'+dashboard.today+'">'+
+    '<label>課程（可選）</label><select id="feeClass-'+v.student.id+'"><option value="">唔指定</option><option>Ubound</option><option>Jump</option><option>Power</option><option>HIIT</option><option>Super Fit</option></select>'+
+    '<label>備註（可選）</label><input id="feeNote-'+v.student.id+'" placeholder="例如 改去星期五">'+
+    '<p><button style="width:100%" onclick="addRescheduleFee(\''+v.student.id+'\',\''+esc(v.student.name)+'\')">記錄未付改期費 $50（唔扣堂）</button></p>';
   html+='<h3>續卡／加套票</h3><select id="renewType-'+v.student.id+'">'+packageOptions('pack10')+'</select>'+
     '<label>開始日期</label><input id="renewStart-'+v.student.id+'" type="date" value="'+dashboard.today+'">'+
     '<p><button class="primary" style="width:100%" onclick="addPackage(\''+v.student.id+'\')">續卡</button></p>'+
@@ -338,6 +347,20 @@ async function manualDeduct(studentId,name){
     dashboard=r.dashboard;roster=r.roster;selectedStudentId=studentId;renderAdminPage();showMsg('扣堂完成，剩 '+r.remaining+' 堂。');
   }catch(e){fail(e);}
 }
+async function addRescheduleFee(studentId,name){
+  if(!confirm('確認記錄 '+name+' 未付即日改期費 $50？唔會扣堂。'))return;
+  try{
+    const r=await call('apiAddRescheduleFee',[token,{studentId:studentId,classDate:$('feeDate-'+studentId).value,className:$('feeClass-'+studentId).value,note:$('feeNote-'+studentId).value}],event.target);
+    dashboard=r.dashboard;selectedStudentId=studentId;renderAdminPage();showMsg('已記錄 '+name+' 未付改期費 $50。');
+  }catch(e){fail(e);}
+}
+async function markFeePaid(feeId){
+  if(!confirm('確認已收到呢筆 $50 改期費？'))return;
+  try{
+    const r=await call('apiMarkFeePaid',[token,feeId],event.target);
+    dashboard=r.dashboard;renderAdminPage();showMsg('已記錄收款 $50。');
+  }catch(e){fail(e);}
+}
 async function freezePackage(packageId){
   const days=prompt('凍結幾多日？每張套票最多 14 日。','7');
   if(days===null)return;
@@ -368,7 +391,12 @@ function renderReminders(){
   $('adminPage').innerHTML=html;
 }
 function renderMore(){
-  let html='<div class="card"><h2>最近紀錄</h2>';
+  let html='<div class="card"><h2>未付改期費</h2>';
+  if(!(dashboard.unpaidFees||[]).length)html+='<p class="muted">暫時冇未付改期費。</p>';
+  (dashboard.unpaidFees||[]).forEach(function(f){
+    html+='<div class="item"><div class="row"><div><b>'+esc(f.studentName)+'</b> <span class="badge red">未付 $'+f.amount+'</span><div class="small muted">'+esc(f.classDate)+(f.className?'｜'+esc(f.className):'')+(f.note?'｜'+esc(f.note):'')+'</div></div><button class="primary auto" onclick="markFeePaid(\''+f.id+'\')">已收</button></div></div>';
+  });
+  html+='</div><div class="card"><h2>最近紀錄</h2>';
   dashboard.recentLedger.forEach(function(h){
     html+='<div class="item"><b>'+esc(h.studentName)+'</b> '+esc(actionLabel(h.action))+
       (h.className?'｜'+esc(h.className):'')+'<div class="small muted">'+esc(h.classDate)+'｜'+esc(h.adminName)+'｜'+esc(h.note||'')+'</div>';
