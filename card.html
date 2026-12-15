@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fitness Hero 電子套票卡</title>
+<style>
+  :root{--orange:#f97316;--dark:#111827;--muted:#6b7280;--line:#e5e7eb;--bg:#f8fafc;--red:#dc2626;--green:#15803d}
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang HK","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--dark)}
+  header{position:sticky;top:0;z-index:5;background:#111827;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+  header b{font-size:18px} header span{color:#fdba74;font-size:13px}
+  main{max-width:680px;margin:0 auto;padding:16px 14px 92px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  h1{font-size:24px;margin:8px 0} h2{font-size:19px;margin:4px 0 12px} h3{font-size:16px;margin:14px 0 8px}
+  p{line-height:1.55}.muted{color:var(--muted);font-size:14px}.small{font-size:13px}
+  label{display:block;font-weight:650;margin:12px 0 6px}
+  input,select,textarea{width:100%;min-height:44px;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;font-size:16px;background:#fff}
+  button{min-height:44px;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer;background:#e5e7eb;color:var(--dark)}
+  button.primary{background:var(--orange);color:#fff} button.dark{background:var(--dark);color:#fff}
+  button.danger{background:#fee2e2;color:var(--red)} button:disabled{opacity:.55;cursor:not-allowed}
+  .row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.row .auto{flex:0 0 auto}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.tabs button.active{background:var(--dark);color:#fff}
+  .hidden{display:none!important}.error{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;padding:12px;border-radius:12px;margin:12px 0}
+  .success{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:12px;border-radius:12px;margin:12px 0}
+  .warn{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;padding:12px;border-radius:12px;margin:12px 0}
+  .big{font-size:44px;font-weight:850;line-height:1;color:var(--orange)}
+  .stampGrid{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+  .stamp{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--orange);font-weight:800;color:var(--orange);background:#fff7ed}
+  .stamp.used{background:#e5e7eb;border-color:#d1d5db;color:#9ca3af;text-decoration:line-through}
+  .item{border-top:1px solid var(--line);padding:12px 0}.item:first-child{border-top:0}
+  .badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#ffedd5;color:#9a3412;font-size:12px;font-weight:750}
+  .badge.red{background:#fee2e2;color:#991b1b}.badge.green{background:#dcfce7;color:#166534}.badge.grey{background:#e5e7eb;color:#374151}
+  nav.bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
+  nav.bottom button{background:transparent;font-size:13px;min-height:48px} nav.bottom button.active{background:#ffedd5;color:#9a3412}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.actions button{flex:1 1 130px}
+  a.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border-radius:10px;background:#22c55e;color:#fff;text-decoration:none;font-weight:750}
+  details{margin-top:10px} summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+  @media(max-width:420px){main{padding-left:12px;padding-right:12px}.big{font-size:40px}}
+</style>
+</head>
+<body>
+<header><b>Fitness Hero</b><span>電子套票卡</span></header>
+<main>
+  <div id="msg"></div>
+
+  <section id="loading" class="card"><h2>載入緊…</h2><p class="muted">請等一等。</p></section>
+
+  <section id="setupView" class="card hidden">
+    <h1>首次設定管理員</h1>
+    <p class="muted">只會出現一次。設定 LaiTing 同MK各自嘅 PIN，之後學生同管理員都用呢條連結登入。</p>
+    <label>設定碼</label><input id="setupKey" autocomplete="off">
+    <label>LaiTing PIN（建議 6 位數字）</label><input id="setupLaitingPin" inputmode="numeric" type="password" autocomplete="new-password">
+    <label>MK PIN（建議 6 位數字，唔好同 LaiTing 一樣）</label><input id="setupPartnerPin" inputmode="numeric" type="password" autocomplete="new-password">
+    <p><button class="primary" style="width:100%" onclick="setupAdmins()">完成設定</button></p>
+  </section>
+
+  <section id="loginView" class="hidden">
+    <div class="card">
+      <h1>電子套票卡</h1>
+      <p class="muted">學生查剩餘堂數同到期日；管理員入去扣堂同管理套票。</p>
+      <div class="tabs">
+        <button id="studentTab" class="active" onclick="showLogin('student')">學生查詢</button>
+        <button id="adminTab" onclick="showLogin('admin')">管理員</button>
+      </div>
+      <div id="studentLogin">
+        <label>電話號碼</label><input id="studentPhone" inputmode="tel" autocomplete="tel" placeholder="例如 91234567">
+        <label>PIN</label><input id="studentPin" inputmode="numeric" type="password" autocomplete="current-password">
+        <p><button class="primary" style="width:100%" onclick="studentLogin()">查我張卡</button></p>
+        <p class="small muted">唔記得 PIN？聯絡教練幫你重設，堂數唔會唔見。</p>
+      </div>
+      <div id="adminLogin" class="hidden">
+        <label>管理員</label>
+        <select id="adminName"><option>LaiTing</option><option>MK</option></select>
+        <label>PIN</label><input id="adminPin" inputmode="numeric" type="password" autocomplete="current-password">
+        <p><button class="dark" style="width:100%" onclick="adminLogin()">管理員登入</button></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="studentView" class="hidden"></section>
+
+  <section id="adminView" class="hidden">
+    <div class="card row">
+      <div><h2 id="adminHello" style="margin:0">管理員</h2><div class="muted small" id="adminDate"></div></div>
+      <button class="auto" onclick="logout()">登出</button>
+    </div>
+    <div id="adminPage"></div>
+  </section>
+</main>
+
+<nav id="adminNav" class="bottom hidden">
+  <button data-page="today" class="active" onclick="showAdminPage('today')">今日課堂</button>
+  <button data-page="students" onclick="showAdminPage('students')">全部學生</button>
+  <button data-page="reminders" onclick="showAdminPage('reminders')">到期提醒</button>
+  <button data-page="more" onclick="showAdminPage('more')">更多</button>
+</nav>
+
+<script>
+let token = localStorage.getItem('fhEcardToken') || '';
+let role = localStorage.getItem('fhEcardRole') || '';
+let dashboard = null, roster = null, adminName = '', currentPage = 'today', selectedStudentId = '';
+
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function $(id){return document.getElementById(id);}
+function showMsg(text,type){$('msg').innerHTML=text?'<div class="'+(type||'success')+'">'+esc(text)+'</div>':'';window.scrollTo({top:0,behavior:'smooth'});}
+function busy(btn,on){if(btn){btn.disabled=on;}}
+var API_URL='https://script.google.com/macros/s/AKfycbwJdWQon7rsORM23vNtuJ94LdjQ2Z2GBS-nz-Tsc-AmZmPq00cz6AHcDrF9ylOGEg2I/exec';
+var jsonpSeq=0;
+function call(name,args,btn){
+  return new Promise(function(resolve,reject){
+    busy(btn,true);
+    var cb='fhEcardCb'+(++jsonpSeq)+'_'+Date.now();
+    var script=document.createElement('script');
+    var timer=setTimeout(function(){cleanup();reject(new Error('連線逾時，請再試一次。'));},30000);
+    function cleanup(){clearTimeout(timer);delete window[cb];if(script.parentNode)script.parentNode.removeChild(script);busy(btn,false);}
+    window[cb]=function(r){
+      cleanup();
+      if(r&&r.ok)resolve(r.result);
+      else reject(new Error((r&&r.error)||'系統錯誤，請再試一次。'));
+    };
+    script.onerror=function(){cleanup();reject(new Error('連唔到電子卡系統，請檢查網絡再試。'));};
+    script.src=API_URL+'?action='+encodeURIComponent(name)
+      +'&payload='+encodeURIComponent(JSON.stringify(args||[]))
+      +'&callback='+encodeURIComponent(cb)
+      +'&_='+Date.now();
+    document.head.appendChild(script);
+  });
+}
+function fail(e){showMsg((e&&e.message)||String(e),'error');}
+function hideAll(){['loading','setupView','loginView','studentView','adminView'].forEach(function(id){$(id).classList.add('hidden');});$('adminNav').classList.add('hidden');}
+
+async function init(){
+  try{
+    const boot=await call('apiBootstrap');
+    hideAll();
+    if(boot.needsSetup){$('setupView').classList.remove('hidden');return;}
+    if(token&&role==='student'){
+      try{renderStudent(await call('apiStudentCard',[token]));return;}catch(e){clearSession();}
+    }
+    if(token&&role==='admin'){
+      try{dashboard=await call('apiAdminDashboard',[token]);adminName='管理員';await enterAdmin();return;}catch(e){clearSession();}
+    }
+    $('loginView').classList.remove('hidden');
+  }catch(e){hideAll();fail(e);$('loginView').classList.remove('hidden');}
+}
+function showLogin(which){
+  $('studentLogin').classList.toggle('hidden',which!=='student');
+  $('adminLogin').classList.toggle('hidden',which!=='admin');
+  $('studentTab').classList.toggle('active',which==='student');
+  $('adminTab').classList.toggle('active',which==='admin');
+}
+async function setupAdmins(){
+  try{
+    await call('apiSetupAdmins',[$('setupKey').value,$('setupLaitingPin').value,$('setupPartnerPin').value],event.target);
+    hideAll();$('loginView').classList.remove('hidden');showLogin('admin');
+    showMsg('管理員設定完成，請用 LaiTing 或MK PIN 登入。');
+  }catch(e){fail(e);}
+}
+async function studentLogin(){
+  try{
+    const r=await call('apiStudentLogin',[$('studentPhone').value,$('studentPin').value],event.target);
+    token=r.token;role='student';saveSession();renderStudent(r.card);showMsg('');
+  }catch(e){fail(e);}
+}
+async function adminLogin(){
+  try{
+    const r=await call('apiAdminLogin',[$('adminName').value,$('adminPin').value],event.target);
+    token=r.token;role='admin';adminName=r.adminName;dashboard=r.dashboard;saveSession();
+    await enterAdmin();showMsg('');
+  }catch(e){fail(e);}
+}
+function saveSession(){localStorage.setItem('fhEcardToken',token);localStorage.setItem('fhEcardRole',role);}
+function clearSession(){token='';role='';localStorage.removeItem('fhEcardToken');localStorage.removeItem('fhEcardRole');}
+async function logout(){try{await call('apiLogout',[token]);}catch(e){}clearSession();hideAll();$('loginView').classList.remove('hidden');showMsg('已登出。');}
+
+function expiryText(p){
+  if(p.remaining<=0)return '<span class="badge grey">已用晒</span>';
+  if(p.daysLeft<0)return '<span class="badge red">已過期 '+Math.abs(p.daysLeft)+' 日</span>';
+  if(p.daysLeft===0)return '<span class="badge red">今日到期</span>';
+  if(p.daysLeft<=7)return '<span class="badge red">仲有 '+p.daysLeft+' 日到期</span>';
+  return '<span class="badge green">仲有 '+p.daysLeft+' 日</span>';
+}
+function stamps(p){
+  let html='<div class="stampGrid">';
+  for(let i=1;i<=p.total;i++)html+='<span class="stamp'+(i>p.remaining?' used':'')+'">'+i+'</span>';
+  return html+'</div>';
+}
+function renderStudent(card){
+  hideAll();$('studentView').classList.remove('hidden');
+  let html='<div class="card"><div class="row"><div><h1 style="margin:0">'+esc(card.student.name)+'</h1><div class="muted">電子套票卡</div></div><button class="auto" onclick="logout()">登出</button></div>';
+  html+='<p style="margin-top:18px"><span class="big">'+card.totalRemaining+'</span> <b>堂剩餘</b></p>';
+  if(card.nextExpiry)html+='<p>最近到期日：<b>'+esc(card.nextExpiry)+'</b></p>';
+  const urgent=card.packages.find(function(p){return p.remaining>0&&p.daysLeft<=7;});
+  if(urgent)html+='<div class="warn"><b>到期提示：</b>'+esc(urgent.label)+' '+expiryText(urgent)+'，記得預約上堂用埋佢。</div>';
+  html+='</div>';
+  card.packages.forEach(function(p){
+    html+='<div class="card"><div class="row"><div><h2>'+esc(p.label)+'</h2><div class="muted">到期日 '+esc(p.expiryDate)+'</div></div><div class="auto">'+expiryText(p)+'</div></div>'+stamps(p)+'<p><b>剩 '+p.remaining+' / '+p.total+' 堂</b></p></div>';
+  });
+  html+='<div class="card"><h2>上堂／套票紀錄</h2>';
+  if(!card.history.length)html+='<p class="muted">未有紀錄。</p>';
+  card.history.forEach(function(h){
+    html+='<div class="item"><b>'+esc(h.className||actionLabel(h.action))+'</b> <span class="muted">'+esc(h.classDate||'')+'</span><div class="small muted">'+esc(h.note||'')+(h.balanceAfter!==''?'｜剩 '+h.balanceAfter+' 堂':'')+'</div></div>';
+  });
+  html+='</div>';
+  $('studentView').innerHTML=html;
+}
+function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設 PIN'}[a]||a;}
+
+async function enterAdmin(){
+  hideAll();$('adminView').classList.remove('hidden');$('adminNav').classList.remove('hidden');
+  $('adminHello').textContent=adminName;
+  $('adminDate').textContent=dashboard.today;
+  roster=await call('apiTodayRoster',[token,dashboard.today]);
+  renderAdminPage();
+}
+function showAdminPage(page){
+  currentPage=page;
+  document.querySelectorAll('#adminNav button').forEach(function(b){b.classList.toggle('active',b.dataset.page===page);});
+  renderAdminPage();
+}
+async function refreshAdmin(){
+  dashboard=await call('apiAdminDashboard',[token]);
+  roster=await call('apiTodayRoster',[token,dashboard.today]);
+  renderAdminPage();
+}
+function renderAdminPage(){
+  if(currentPage==='today')renderToday();
+  else if(currentPage==='students')renderStudents();
+  else if(currentPage==='reminders')renderReminders();
+  else renderMore();
+}
+function renderToday(){
+  let html='<div class="card"><h2>今日課堂（自動同步報名表）</h2><p class="muted small">撳學生名旁邊「扣一堂」就得，唔使逐個搜尋。名單來自 FH運動班報名表 '+esc(roster.tabName)+' 分頁。</p>';
+  if(roster.warning)html+='<div class="warn">'+esc(roster.warning)+'</div>';
+  html+='</div>';
+  roster.classes.forEach(function(cls,clsIndex){
+    html+='<div class="card"><h2>'+esc(cls.header)+'</h2>';
+    if(!cls.students.length)html+='<p class="muted">未有人報名。</p>';
+    cls.students.forEach(function(s,stuIndex){
+      html+='<div class="item"><div class="row"><div><b>'+s.slot+') '+esc(s.displayName)+'</b>';
+      if(s.deducted)html+=' <span class="badge green">✓ 已扣一堂</span>';
+      else if(s.ambiguous)html+=' <span class="badge red">同名學生，請去全部學生確認</span>';
+      else if(!s.matched)html+=' <span class="badge">未開電子卡</span>';
+      else html+='<div class="small muted">剩 '+s.matched.totalRemaining+' 堂'+(s.matched.nextExpiry?'｜到期 '+esc(s.matched.nextExpiry):'')+'</div>';
+      html+='</div>';
+      if(s.deducted)html+='<button class="auto" onclick="correctDeduction(\''+s.deductionLedgerId+'\')">更正</button>';
+      else if(s.matched)html+='<button class="primary auto" onclick="deductRosterByIndex('+clsIndex+','+stuIndex+')">扣一堂</button>';
+      else if(!s.ambiguous)html+='<button class="auto" onclick="prefillNewStudentByIndex('+clsIndex+','+stuIndex+')">即場開卡</button>';
+      html+='</div></div>';
+    });
+    html+='</div>';
+  });
+  $('adminPage').innerHTML=html;
+}
+function deductRosterByIndex(clsIndex,stuIndex){
+  const cls=roster.classes[clsIndex],s=cls.students[stuIndex];
+  deductRoster(s.matched.student.id,cls.className,s.sourceKey,s.displayName);
+}
+function prefillNewStudentByIndex(clsIndex,stuIndex){
+  prefillNewStudent(roster.classes[clsIndex].students[stuIndex].displayName);
+}
+async function deductRoster(studentId,className,sourceKey,name){
+  if(!confirm('確認幫 '+name+' 扣 1 堂 '+className+'？'))return;
+  try{
+    const r=await call('apiDeduct',[token,{studentId:studentId,className:className,classDate:dashboard.today,sourceKey:sourceKey}],event.target);
+    dashboard=r.dashboard;roster=r.roster;renderAdminPage();
+    showMsg(r.alreadyDeducted?'呢堂已經扣過，冇重複扣。':'扣堂完成，剩 '+r.remaining+' 堂。');
+  }catch(e){fail(e);}
+}
+async function correctDeduction(ledgerId){
+  if(!confirm('確認更正呢筆扣堂，加返 1 堂？'))return;
+  try{
+    const r=await call('apiCorrectDeduction',[token,ledgerId],event.target);
+    dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已更正，加返 1 堂。');
+  }catch(e){fail(e);}
+}
+function packageOptions(selected){
+  return Object.keys(dashboard.packageTypes).map(function(key){
+    const p=dashboard.packageTypes[key];
+    return '<option value="'+key+'"'+(key===selected?' selected':'')+'>'+esc(p.label)+' $'+p.price+'（'+p.months+' 個月）</option>';
+  }).join('');
+}
+function renderStudents(){
+  let html='<div class="card"><h2>新增學生／即場開卡</h2>'+
+    '<label>姓名</label><input id="newName">'+
+    '<label>電話</label><input id="newPhone" inputmode="tel">'+
+    '<label>學生 PIN（俾學生自己揀，建議 6 位）</label><input id="newPin" inputmode="numeric">'+
+    '<label>套票</label><select id="newPackage">'+packageOptions('pack10')+'</select>'+
+    '<label>開始日期（通常係第一堂日期）</label><input id="newStart" type="date" value="'+dashboard.today+'">'+
+    '<p><button class="primary" style="width:100%" onclick="addStudent()">開電子卡</button></p></div>';
+  html+='<div class="card"><h2>全部學生</h2><input id="studentSearch" placeholder="搜尋姓名或電話" oninput="filterStudents()"><div id="studentList">';
+  dashboard.students.forEach(function(v){html+=studentAdminHtml(v);});
+  html+='</div></div>';
+  $('adminPage').innerHTML=html;
+}
+function studentAdminHtml(v){
+  let html='<div class="item studentItem" data-search="'+esc((v.student.name+' '+v.student.phone).toLowerCase())+'">'+
+    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'</div></div>'+
+    '<button class="auto" onclick="toggleStudent(\''+v.student.id+'\')">管理</button></div>'+
+    '<div id="student-'+v.student.id+'" class="'+(selectedStudentId===v.student.id?'':'hidden')+'">';
+  v.packages.forEach(function(p){
+    html+='<div class="item"><b>'+esc(p.label)+'</b> '+expiryText(p)+'<div class="small muted">剩 '+p.remaining+'/'+p.total+' 堂｜'+esc(p.startDate)+' 至 '+esc(p.expiryDate)+'｜已凍結 '+p.freezeDaysTotal+'/14 日</div>'+
+      '<div class="actions"><button onclick="freezePackage(\''+p.id+'\')">旅行凍結</button></div></div>';
+  });
+  html+='<h3>續卡／加套票</h3><select id="renewType-'+v.student.id+'">'+packageOptions('pack10')+'</select>'+
+    '<label>開始日期</label><input id="renewStart-'+v.student.id+'" type="date" value="'+dashboard.today+'">'+
+    '<p><button class="primary" style="width:100%" onclick="addPackage(\''+v.student.id+'\')">續卡</button></p>'+
+    '<h3>手動扣堂</h3><select id="manualClass-'+v.student.id+'"><option>Ubound</option><option>Jump</option><option>Power</option><option>HIIT</option><option>Super Fit</option></select>'+
+    '<p><button style="width:100%" onclick="manualDeduct(\''+v.student.id+'\',\''+esc(v.student.name)+'\')">扣一堂</button></p>'+
+    '<h3>重設學生 PIN</h3><input id="resetPin-'+v.student.id+'" inputmode="numeric" placeholder="新 PIN">'+
+    '<p><button style="width:100%" onclick="resetPin(\''+v.student.id+'\')">重設 PIN</button></p></div></div>';
+  return html;
+}
+function filterStudents(){
+  const q=$('studentSearch').value.toLowerCase();
+  document.querySelectorAll('.studentItem').forEach(function(el){el.classList.toggle('hidden',el.dataset.search.indexOf(q)<0);});
+}
+function toggleStudent(id){selectedStudentId=selectedStudentId===id?'':id;renderStudents();}
+function prefillNewStudent(name){showAdminPage('students');setTimeout(function(){$('newName').value=name;$('newPhone').focus();},50);}
+async function addStudent(){
+  try{
+    const r=await call('apiAddStudent',[token,{name:$('newName').value,phone:$('newPhone').value,pin:$('newPin').value,packageType:$('newPackage').value,startDate:$('newStart').value}],event.target);
+    dashboard=r.dashboard;selectedStudentId=r.student.id;await refreshAdmin();showAdminPage('students');
+    showMsg('已幫 '+r.student.name+' 開電子卡。');
+  }catch(e){fail(e);}
+}
+async function addPackage(studentId){
+  try{
+    const r=await call('apiAddPackage',[token,studentId,$('renewType-'+studentId).value,$('renewStart-'+studentId).value],event.target);
+    dashboard=r.dashboard;selectedStudentId=studentId;await refreshAdmin();showAdminPage('students');showMsg('續卡完成，到期日 '+r.package.expiryDate+'。');
+  }catch(e){fail(e);}
+}
+async function manualDeduct(studentId,name){
+  const className=$('manualClass-'+studentId).value;
+  if(!confirm('確認幫 '+name+' 扣 1 堂 '+className+'？'))return;
+  try{
+    const r=await call('apiDeduct',[token,{studentId:studentId,className:className,classDate:dashboard.today,sourceKey:'manual|'+studentId+'|'+dashboard.today+'|'+className+'|'+Date.now()}],event.target);
+    dashboard=r.dashboard;roster=r.roster;selectedStudentId=studentId;renderAdminPage();showMsg('扣堂完成，剩 '+r.remaining+' 堂。');
+  }catch(e){fail(e);}
+}
+async function freezePackage(packageId){
+  const days=prompt('凍結幾多日？每張套票最多 14 日。','7');
+  if(days===null)return;
+  try{
+    const r=await call('apiFreezePackage',[token,packageId,Number(days)],event.target);
+    dashboard=r.dashboard;await refreshAdmin();showAdminPage('students');showMsg('已凍結，新到期日 '+r.package.expiryDate+'。');
+  }catch(e){fail(e);}
+}
+async function resetPin(studentId){
+  const pin=$('resetPin-'+studentId).value;
+  if(!confirm('確認重設呢位學生嘅 PIN？'))return;
+  try{
+    const r=await call('apiResetStudentPin',[token,studentId,pin],event.target);
+    dashboard=r.dashboard;showMsg('學生 PIN 已重設。');
+  }catch(e){fail(e);}
+}
+function renderReminders(){
+  let html='<div class="card"><h2>即將到期提醒</h2><p class="muted small">7 日內到期同已過期、仲有堂剩嘅套票。撳 WhatsApp 會預填訊息，你確認先 send。</p>';
+  if(!dashboard.reminders.length)html+='<p>暫時冇就快到期嘅套票。</p>';
+  dashboard.reminders.forEach(function(r){
+    const msg='你好 '+r.student.name+'，提醒你 Fitness Hero '+r.package.label+' 仲有 '+r.package.remaining+' 堂，將於 '+r.package.expiryDate+' 到期。記得預約上堂用埋佢呀！';
+    const link='https://wa.me/852'+r.student.phone+'?text='+encodeURIComponent(msg);
+    html+='<div class="item"><div class="row"><div><b>'+esc(r.student.name)+'</b> '+expiryText(r.package)+
+      '<div class="small muted">'+esc(r.package.label)+'｜剩 '+r.package.remaining+' 堂｜到期 '+esc(r.package.expiryDate)+'</div></div>'+
+      '<a class="button auto" target="_blank" rel="noopener" href="'+link+'">WhatsApp 提醒</a></div></div>';
+  });
+  html+='</div>';
+  $('adminPage').innerHTML=html;
+}
+function renderMore(){
+  let html='<div class="card"><h2>最近紀錄</h2>';
+  dashboard.recentLedger.forEach(function(h){
+    html+='<div class="item"><b>'+esc(h.studentName)+'</b> '+esc(actionLabel(h.action))+
+      (h.className?'｜'+esc(h.className):'')+'<div class="small muted">'+esc(h.classDate)+'｜'+esc(h.adminName)+'｜'+esc(h.note||'')+'</div>';
+    if(h.action==='DEDUCT'&&!h.corrected)html+='<div class="actions"><button onclick="correctDeduction(\''+h.id+'\')">更正呢筆扣堂</button></div>';
+    if(h.corrected)html+=' <span class="badge grey">已更正</span>';
+    html+='</div>';
+  });
+  html+='</div><div class="card"><h2>更改我嘅管理員 PIN</h2>'+
+    '<label>現有 PIN</label><input id="currentAdminPin" inputmode="numeric" type="password">'+
+    '<label>新 PIN</label><input id="newAdminPin" inputmode="numeric" type="password">'+
+    '<p><button class="dark" style="width:100%" onclick="changeAdminPin()">更改 PIN</button></p>'+
+    '<p class="small muted">資料存喺 LaiTing Google Sheet，扣堂紀錄只加唔刪。唔好分享資料庫 Sheet 俾學生。</p></div>';
+  $('adminPage').innerHTML=html;
+}
+async function changeAdminPin(){
+  try{
+    await call('apiChangeAdminPin',[token,$('currentAdminPin').value,$('newAdminPin').value],event.target);
+    $('currentAdminPin').value='';$('newAdminPin').value='';showMsg('管理員 PIN 已更改。');
+  }catch(e){fail(e);}
+}
+init();
+</script>
+</body>
+</html>
