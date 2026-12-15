@@ -205,7 +205,7 @@ function renderStudent(card){
   html+='</div>';
   $('studentView').innerHTML=html;
 }
-function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設密碼',RESCHEDULE_FEE:'即日改期費',FEE_PAID:'已收改期費'}[a]||a;}
+function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設密碼',RESCHEDULE_FEE:'即日改期費',FEE_PAID:'已收改期費',AUTO_SKIP:'自動扣堂跳過'}[a]||a;}
 
 async function enterAdmin(){
   hideAll();$('adminView').classList.remove('hidden');$('adminNav').classList.remove('hidden');
@@ -240,7 +240,7 @@ function renderToday(){
     cls.students.forEach(function(s,stuIndex){
       html+='<div class="item"><div class="row"><div><b>'+s.slot+') '+esc(s.displayName)+'</b>';
       if(s.deducted)html+=' <span class="badge green">✓ 已扣一堂</span>';
-      else if(s.ambiguous)html+=' <span class="badge red">同名學生，請去全部學生確認</span>';
+      if(s.ambiguous)html+=' <span class="badge red">同名學生，請去全部學生確認</span>';
       else if(!s.matched)html+=' <span class="badge">未開電子卡</span>';
       else html+='<div class="small muted">剩 '+s.matched.totalRemaining+' 堂'+(s.matched.nextExpiry?'｜到期 '+esc(s.matched.nextExpiry):'')+'</div>';
       html+='</div>';
@@ -269,7 +269,7 @@ async function deductRoster(studentId,className,sourceKey,name){
   }catch(e){fail(e);}
 }
 async function correctDeduction(ledgerId){
-  if(!confirm('確認更正呢筆扣堂，加返 1 堂？'))return;
+  if(!confirm('確認更正呢筆扣堂，加返原本扣咗嘅堂數？'))return;
   try{
     const r=await call('apiCorrectDeduction',[token,ledgerId],event.target);
     dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已更正，加返 1 堂。');
@@ -283,11 +283,13 @@ function packageOptions(selected){
 }
 function renderStudents(){
   let html='<div class="card"><h2>新增學生／即場開卡</h2>'+
-    '<label>姓名</label><input id="newName">'+
+    '<label>姓名</label><input id="newName" placeholder="學生姓名">'+
+    '<div class="small muted">一人一卡，姓名要同報名表寫法一致。</div>'+
     '<label>電話</label><input id="newPhone" inputmode="tel">'+
     '<label>學生密碼（俾學生自己揀，建議 6 位）</label><input id="newPin" inputmode="numeric">'+
     '<label>套票</label><select id="newPackage">'+packageOptions('pack10')+'</select>'+
     '<label>開始日期（通常係第一堂日期）</label><input id="newStart" type="date" value="'+dashboard.today+'">'+
+    '<label>備註（可選）</label><input id="newNotes" placeholder="例如 新客試堂">'+
     '<p><button class="primary" style="width:100%" onclick="addStudent()">開電子卡</button></p></div>';
   html+='<div class="card"><h2>全部學生</h2><input id="studentSearch" placeholder="搜尋姓名或電話" oninput="filterStudents()"><div id="studentList">';
   dashboard.students.forEach(function(v){html+=studentAdminHtml(v);});
@@ -315,7 +317,7 @@ function studentAdminHtml(v){
     '<label>開始日期</label><input id="renewStart-'+v.student.id+'" type="date" value="'+dashboard.today+'">'+
     '<p><button class="primary" style="width:100%" onclick="addPackage(\''+v.student.id+'\')">續卡</button></p>'+
     '<h3>手動扣堂</h3><select id="manualClass-'+v.student.id+'"><option>Ubound</option><option>Jump</option><option>Power</option><option>HIIT</option><option>Super Fit</option></select>'+
-    '<p><button style="width:100%" onclick="manualDeduct(\''+v.student.id+'\',\''+esc(v.student.name)+'\')">扣一堂</button></p>'+
+    '<p><button style="width:100%" onclick="manualDeduct(\''+v.student.id+'\',\''+esc(v.student.name)+'\')">確認扣堂</button></p>'+
     '<h3>重設學生密碼</h3><input id="resetPin-'+v.student.id+'" inputmode="numeric" placeholder="新密碼">'+
     '<p><button style="width:100%" onclick="resetPin(\''+v.student.id+'\')">重設密碼</button></p></div></div>';
   return html;
@@ -328,7 +330,7 @@ function toggleStudent(id){selectedStudentId=selectedStudentId===id?'':id;render
 function prefillNewStudent(name){showAdminPage('students');setTimeout(function(){$('newName').value=name;$('newPhone').focus();},50);}
 async function addStudent(){
   try{
-    const r=await call('apiAddStudent',[token,{name:$('newName').value,phone:$('newPhone').value,pin:$('newPin').value,packageType:$('newPackage').value,startDate:$('newStart').value}],event.target);
+    const r=await call('apiAddStudent',[token,{name:$('newName').value,phone:$('newPhone').value,pin:$('newPin').value,packageType:$('newPackage').value,startDate:$('newStart').value,notes:$('newNotes').value}],event.target);
     dashboard=r.dashboard;selectedStudentId=r.student.id;await refreshAdmin();showAdminPage('students');
     showMsg('已幫 '+r.student.name+' 開電子卡。');
   }catch(e){fail(e);}
@@ -391,7 +393,13 @@ function renderReminders(){
   $('adminPage').innerHTML=html;
 }
 function renderMore(){
-  let html='<div class="card"><h2>未付改期費</h2>';
+  let html='<div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始 30 分鐘內會按報名表自動扣 1 堂；認唔到或者冇套票會跳過並列喺下面。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
+  if(!(dashboard.autoDeductResults||[]).length)html+='<p class="muted">今日暫時未有自動扣堂結果。</p>';
+  (dashboard.autoDeductResults||[]).forEach(function(r){
+    const badge=r.status==='deducted'?'<span class="badge green">已扣</span>':(r.status==='skipped'?'<span class="badge red">跳過</span>':'<span class="badge grey">'+esc(r.status==='corrected'?'已更正':'已扣過')+'</span>');
+    html+='<div class="item"><b>'+esc(r.name)+'</b> '+badge+'<div class="small muted">'+esc(r.classHeader)+'｜'+esc(r.reason||'')+'</div></div>';
+  });
+  html+='</div><div class="card"><h2>未付改期費</h2>';
   if(!(dashboard.unpaidFees||[]).length)html+='<p class="muted">暫時冇未付改期費。</p>';
   (dashboard.unpaidFees||[]).forEach(function(f){
     html+='<div class="item"><div class="row"><div><b>'+esc(f.studentName)+'</b> <span class="badge red">未付 $'+f.amount+'</span><div class="small muted">'+esc(f.classDate)+(f.className?'｜'+esc(f.className):'')+(f.note?'｜'+esc(f.note):'')+'</div></div><button class="primary auto" onclick="markFeePaid(\''+f.id+'\')">已收</button></div></div>';
@@ -410,6 +418,12 @@ function renderMore(){
     '<p><button class="dark" style="width:100%" onclick="changeAdminPin()">更改密碼</button></p>'+
     '<p class="small muted">資料存喺 LaiTing Google Sheet，扣堂紀錄只加唔刪。唔好分享資料庫 Sheet 俾學生。</p></div>';
   $('adminPage').innerHTML=html;
+}
+async function toggleAutoDeduct(){
+  try{
+    const r=await call('apiSetAutoDeduct',[token,!dashboard.autoDeduct],event.target);
+    dashboard=r.dashboard;renderAdminPage();showMsg(r.autoDeduct?'自動扣堂已開啟。':'自動扣堂已關閉。');
+  }catch(e){fail(e);}
 }
 async function changeAdminPin(){
   try{
