@@ -527,7 +527,7 @@ section[id],#payment{scroll-margin-top:76px}
             <button type="button" class="cal-nav" id="cal-next" aria-label="下個月">下個月 ›</button>
           </div>
           <div class="cal-weekdays" aria-hidden="true">
-            <span>星期一</span><span>星期二</span><span>星期三</span><span>星期四</span><span>星期五</span><span class="weekend">星期六</span><span class="weekend">星期日</span>
+            <span class="weekend">星期日</span><span>星期一</span><span>星期二</span><span>星期三</span><span>星期四</span><span>星期五</span><span class="weekend">星期六</span>
           </div>
           <div class="date-grid" id="date-grid" role="group" aria-label="揀日期月曆"></div>
           <p class="cal-note">撳「下個月」可睇未來兩個月嘅日子；過去日子唔可以揀，星期六休息。</p>
@@ -1261,7 +1261,7 @@ function fhSetAmountHints(scope, price, emptyText) {
     calPrev.disabled = offset <= 0;
     calNext.disabled = offset >= MAX_MONTH_OFFSET;
     dateGrid.innerHTML = '';
-    var lead = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7; // Monday first
+    var lead = new Date(viewYear, viewMonth, 1).getDay(); // Sunday first
     var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     var i, blank;
     for (i = 0; i < lead; i++) {
@@ -1283,7 +1283,7 @@ function fhSetAmountHints(scope, price, emptyText) {
         btn.setAttribute('aria-label',
           d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 星期' + DOW[d.getDay()] +
           (isToday ? ' 今日' : '') + (isRest ? ' 休息' : '') + (isPast ? '（過去日子，唔可以揀）' : ''));
-        if (isPast || isCancelled) btn.disabled = true;
+        if (isPast) btn.disabled = true;
         var num = document.createElement('span');
         num.className = 'dnum';
         num.textContent = d.getDate();
