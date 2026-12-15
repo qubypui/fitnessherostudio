@@ -235,7 +235,8 @@ function renderToday(){
   if(roster.warning)html+='<div class="warn">'+esc(roster.warning)+'</div>';
   html+='</div>';
   roster.classes.forEach(function(cls,clsIndex){
-    html+='<div class="card"><h2>'+esc(cls.header)+'</h2>';
+    html+='<div class="card"><h2>'+esc(cls.header)+(cls.cancelled?' <span class="badge red">已取消</span>':'')+'</h2>';
+    if(cls.cancelled)html+='<div class="warn">呢堂已取消，唔會自動扣堂，網站亦顯示取消、唔俾報名。'+(cls.cancelNote?'｜'+esc(cls.cancelNote):'')+'</div>';
     if(!cls.students.length)html+='<p class="muted">未有人報名。</p>';
     cls.students.forEach(function(s,stuIndex){
       html+='<div class="item"><div class="row"><div><b>'+s.slot+') '+esc(s.displayName)+'</b>';
@@ -245,8 +246,8 @@ function renderToday(){
       else html+='<div class="small muted">剩 '+s.matched.totalRemaining+' 堂'+(s.matched.nextExpiry?'｜到期 '+esc(s.matched.nextExpiry):'')+'</div>';
       html+='</div>';
       if(s.deducted)html+='<button class="auto" onclick="correctDeduction(\''+s.deductionLedgerId+'\')">更正</button>';
-      else if(s.matched)html+='<button class="primary auto" onclick="deductRosterByIndex('+clsIndex+','+stuIndex+')">扣一堂</button>';
-      else if(!s.ambiguous)html+='<button class="auto" onclick="prefillNewStudentByIndex('+clsIndex+','+stuIndex+')">即場開卡</button>';
+      else if(s.matched&&!cls.cancelled)html+='<button class="primary auto" onclick="deductRosterByIndex('+clsIndex+','+stuIndex+')">扣一堂</button>';
+      else if(!s.ambiguous&&!cls.cancelled)html+='<button class="auto" onclick="prefillNewStudentByIndex('+clsIndex+','+stuIndex+')">即場開卡</button>';
       html+='</div></div>';
     });
     html+='</div>';
@@ -392,8 +393,51 @@ function renderReminders(){
   html+='</div>';
   $('adminPage').innerHTML=html;
 }
+function cancelClassOptions(dateStr){
+  const d=new Date(dateStr+'T12:00:00');const dow=d.getDay();
+  const wed=(function(){const anchor=Date.UTC(2026,11,16);const that=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());const weeks=Math.round((that-anchor)/(7*86400000));return ((weeks%2)+2)%2===0?{time:'19:30',className:'Super Fit',label:'Super Fit 全身訓練'}:{time:'19:30',className:'HIIT',label:'HIIT'};})();
+  const map={0:[{time:'12:00',className:'Ubound',label:'Ubound 彈床'},{time:'13:15',className:'Power',label:'Power 槓鈴'}],
+  1:[{time:'19:15',className:'Ubound',label:'Ubound 彈床'},{time:'20:30',className:'Power',label:'Power 槓鈴'}],
+  2:[{time:'19:20',className:'Jump',label:'Jump 彈床'},{time:'20:30',className:'Power',label:'Power 槓鈴'}],
+  3:[{time:'18:00',className:'Ubound',label:'Ubound 彈床'},wed],
+  4:[{time:'19:30',className:'Jump',label:'Jump 彈床'}],
+  5:[{time:'18:00',className:'Power',label:'Power 槓鈴'},{time:'19:15',className:'Ubound',label:'Ubound 彈床'},{time:'20:30',className:'Power',label:'Power 槓鈴'}],
+  6:[]};
+  if(dateStr==='2026-12-31')return [];
+  return map[dow]||[];
+}
+function updateCancelOptions(){
+  const sel=$('cancelClass');if(!sel)return;
+  const opts=cancelClassOptions($('cancelDate').value);
+  sel.innerHTML=opts.length?opts.map(function(o){return '<option value="'+o.time+'|'+esc(o.className)+'|'+esc(o.label)+'">'+o.time+' '+esc(o.label)+'</option>';}).join(''):'<option value="">嗰日冇課堂／休息</option>';
+}
+async function cancelClass(){
+  const v=$('cancelClass').value;if(!v){showMsg('嗰日冇課堂可以取消。','error');return;}
+  const parts=v.split('|');const date=$('cancelDate').value;
+  if(!confirm('確認取消 '+date+' '+parts[0]+' '+parts[2]+'？網站會顯示取消、唔俾報名，自動扣堂唔會扣。記得通知已報名學生改期。'))return;
+  try{
+    const r=await call('apiCancelClass',[token,{date:date,time:parts[0],className:parts[1],label:parts[2],note:$('cancelNote').value}],event.target);
+    dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已取消 '+date+' '+parts[0]+' '+parts[2]+'。');
+  }catch(e){fail(e);}
+}
+async function restoreClass(date,time,label){
+  if(!confirm('確認恢復 '+date+' '+time+' '+label+'？網站會重新俾人報名。'))return;
+  try{
+    const r=await call('apiRestoreClass',[token,date,time],event.target);
+    dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已恢復課堂。');
+  }catch(e){fail(e);}
+}
 function renderMore(){
-  let html='<div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始 30 分鐘內會按報名表自動扣 1 堂；認唔到或者冇套票會跳過並列喺下面。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
+  let html='<div class="card"><h2>取消課堂</h2><p class="muted small">揀日期同課堂撳取消，網站月曆嗰堂會顯示「取消」唔俾報，自動扣堂唔會扣，報名表名單唔使刪。記得通知已報名學生改期。</p>'+
+  '<label>日期</label><input id="cancelDate" type="date" value="'+dashboard.today+'" onchange="updateCancelOptions()">'+
+  '<label>課堂</label><select id="cancelClass"></select>'+
+  '<label>備註（可選）</label><input id="cancelNote" placeholder="例如 人數不足">'+
+  '<p><button class="dark" style="width:100%" onclick="cancelClass()">取消呢堂</button></p><h3>已取消課堂</h3>';
+  if(!(dashboard.cancelledClasses||[]).length)html+='<p class="muted">暫時冇取消課堂。</p>';
+  (dashboard.cancelledClasses||[]).forEach(function(c){
+    html+='<div class="item"><div class="row"><div><b>'+esc(c.date)+' '+esc(c.time)+' '+esc(c.label||c.className)+'</b> <span class="badge red">已取消</span><div class="small muted">'+esc(c.cancelledBy||'')+(c.note?'｜'+esc(c.note):'')+'</div></div><button class="auto" onclick="restoreClass(\''+c.date+'\',\''+c.time+'\',\''+esc(c.label||c.className)+'\')">恢復</button></div></div>';
+  });
+  html+='</div><div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始 30 分鐘內會按報名表自動扣 1 堂；認唔到或者冇套票會跳過並列喺下面。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
   if(!(dashboard.autoDeductResults||[]).length)html+='<p class="muted">今日暫時未有自動扣堂結果。</p>';
   (dashboard.autoDeductResults||[]).forEach(function(r){
     const badge=r.status==='deducted'?'<span class="badge green">已扣</span>':(r.status==='skipped'?'<span class="badge red">跳過</span>':'<span class="badge grey">'+esc(r.status==='corrected'?'已更正':'已扣過')+'</span>');
@@ -417,7 +461,7 @@ function renderMore(){
     '<label>新密碼</label><input id="newAdminPin" inputmode="numeric" type="password">'+
     '<p><button class="dark" style="width:100%" onclick="changeAdminPin()">更改密碼</button></p>'+
     '<p class="small muted">資料存喺 LaiTing Google Sheet，扣堂紀錄只加唔刪。唔好分享資料庫 Sheet 俾學生。</p></div>';
-  $('adminPage').innerHTML=html;
+  $('adminPage').innerHTML=html;updateCancelOptions();
 }
 async function toggleAutoDeduct(){
   try{

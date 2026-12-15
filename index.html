@@ -197,6 +197,9 @@ section{padding:64px 0 8px}
 .class-btn[aria-pressed="true"] .tick{visibility:visible}
 .class-btn:disabled{opacity:.45;cursor:not-allowed}
 .class-btn:disabled .avail{color:var(--muted);background:var(--soft)}
+.class-btn.is-cancelled{opacity:.55}
+.class-btn.is-cancelled .avail{color:#b42318;background:#fdecea}
+.class-btn.is-cancelled .cname{text-decoration:line-through}
 .rest-day{color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;font-weight:700}
 .selected-box{margin-top:14px;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
 .selected-box b{display:block;margin-bottom:8px}
@@ -1124,6 +1127,30 @@ function fhSetAmountHints(scope, price, emptyText) {
 
   var selected = {}; // classKey -> class object, kept across dates
   var currentDate = null;
+  var cancelledSet = {}; // 'YYYY-MM-DD|HH:MM' -> true, from e-card system
+  function fetchCancelledClasses() {
+    var cb = 'fhCancelledCb' + Date.now();
+    var script = document.createElement('script');
+    var timer = setTimeout(cleanup, 15000);
+    function cleanup(){ clearTimeout(timer); delete window[cb]; if (script.parentNode) script.parentNode.removeChild(script); }
+    window[cb] = function(r){
+      cleanup();
+      if (!r || !r.ok || !r.result) return;
+      cancelledSet = {};
+      (r.result.cancelled || []).forEach(function(c){ cancelledSet[c.date + '|' + c.time] = true; });
+      // Drop any already-picked class that has since been cancelled.
+      Object.keys(selected).forEach(function(k){
+        var c = selected[k];
+        if (cancelledSet[c.dateKey + '|' + c.time]) delete selected[k];
+      });
+      renderSelected();
+      renderClasses();
+    };
+    script.onerror = cleanup;
+    script.src = 'https://script.google.com/macros/s/AKfycbwJdWQon7rsORM23vNtuJ94LdjQ2Z2GBS-nz-Tsc-AmZmPq00cz6AHcDrF9ylOGEg2I/exec'
+      + '?action=apiCancelledClasses&payload=[]&callback=' + encodeURIComponent(cb) + '&_=' + Date.now();
+    document.head.appendChild(script);
+  }
 
   function sortedSelected() {
     return Object.keys(selected).map(function(k){ return selected[k]; })
@@ -1175,12 +1202,13 @@ function fhSetAmountHints(scope, price, emptyText) {
         label: cls.label, course: cls.course
       };
       var isPast = starts <= now;
-      var isSel = !!selected[classKey(c)];
+      var isCancelled = !!cancelledSet[c.dateKey + '|' + c.time];
+      var isSel = !!selected[classKey(c)] && !isCancelled;
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'class-btn';
+      btn.className = 'class-btn' + (isCancelled ? ' is-cancelled' : '');
       btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
-      if (isPast) btn.disabled = true;
+      if (isPast || isCancelled) btn.disabled = true;
       var time = document.createElement('span');
       time.className = 'ctime';
       time.textContent = cls.time;
@@ -1192,7 +1220,7 @@ function fhSetAmountHints(scope, price, emptyText) {
       name.appendChild(sub);
       var avail = document.createElement('span');
       avail.className = 'avail';
-      avail.textContent = isPast ? '已開始' : '有位';
+      avail.textContent = isCancelled ? '取消' : (isPast ? '已開始' : '有位');
       var tick = document.createElement('span');
       tick.className = 'tick';
       tick.textContent = '✓ 已揀';
@@ -1255,7 +1283,7 @@ function fhSetAmountHints(scope, price, emptyText) {
         btn.setAttribute('aria-label',
           d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 星期' + DOW[d.getDay()] +
           (isToday ? ' 今日' : '') + (isRest ? ' 休息' : '') + (isPast ? '（過去日子，唔可以揀）' : ''));
-        if (isPast) btn.disabled = true;
+        if (isPast || isCancelled) btn.disabled = true;
         var num = document.createElement('span');
         num.className = 'dnum';
         num.textContent = d.getDate();
@@ -1297,6 +1325,7 @@ function fhSetAmountHints(scope, price, emptyText) {
   renderCalendar();
   renderClasses();
   renderSelected();
+  fetchCancelledClasses();
 
   // Purchase item -> payment area
   var purchaseSel = document.getElementById('r-purchase');
