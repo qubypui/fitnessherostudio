@@ -47,10 +47,10 @@
 
   <section id="setupView" class="card hidden">
     <h1>首次設定管理員</h1>
-    <p class="muted">只會出現一次。設定 LaiTing 同MK各自嘅 PIN，之後學生同管理員都用呢條連結登入。</p>
+    <p class="muted">只會出現一次。設定 LaiTing 同MK各自嘅密碼，之後學生同管理員都用呢條連結登入。</p>
     <label>設定碼</label><input id="setupKey" autocomplete="off">
-    <label>LaiTing PIN（建議 6 位數字）</label><input id="setupLaitingPin" inputmode="numeric" type="password" autocomplete="new-password">
-    <label>MK PIN（建議 6 位數字，唔好同 LaiTing 一樣）</label><input id="setupPartnerPin" inputmode="numeric" type="password" autocomplete="new-password">
+    <label>LaiTing密碼（建議 6 位數字）</label><input id="setupLaitingPin" inputmode="numeric" type="password" autocomplete="new-password">
+    <label>MK密碼（建議 6 位數字，唔好同 LaiTing 一樣）</label><input id="setupPartnerPin" inputmode="numeric" type="password" autocomplete="new-password">
     <p><button class="primary" style="width:100%" onclick="setupAdmins()">完成設定</button></p>
   </section>
 
@@ -64,14 +64,14 @@
       </div>
       <div id="studentLogin">
         <label>電話號碼</label><input id="studentPhone" inputmode="tel" autocomplete="tel" placeholder="例如 91234567">
-        <label>PIN</label><input id="studentPin" inputmode="numeric" type="password" autocomplete="current-password">
+        <label>密碼</label><input id="studentPin" inputmode="numeric" type="password" autocomplete="current-password">
         <p><button class="primary" style="width:100%" onclick="studentLogin()">查我張卡</button></p>
-        <p class="small muted">唔記得 PIN？聯絡教練幫你重設，堂數唔會唔見。</p>
+        <p class="small muted">唔記得密碼？聯絡教練幫你重設，堂數唔會唔見。</p>
       </div>
       <div id="adminLogin" class="hidden">
         <label>管理員</label>
         <select id="adminName"><option>LaiTing</option><option>MK</option></select>
-        <label>PIN</label><input id="adminPin" inputmode="numeric" type="password" autocomplete="current-password">
+        <label>密碼</label><input id="adminPin" inputmode="numeric" type="password" autocomplete="current-password">
         <p><button class="dark" style="width:100%" onclick="adminLogin()">管理員登入</button></p>
       </div>
     </div>
@@ -153,7 +153,7 @@ async function setupAdmins(){
   try{
     await call('apiSetupAdmins',[$('setupKey').value,$('setupLaitingPin').value,$('setupPartnerPin').value],event.target);
     hideAll();$('loginView').classList.remove('hidden');showLogin('admin');
-    showMsg('管理員設定完成，請用 LaiTing 或MK PIN 登入。');
+    showMsg('管理員設定完成，請用 LaiTing 或MK密碼登入。');
   }catch(e){fail(e);}
 }
 async function studentLogin(){
@@ -205,7 +205,7 @@ function renderStudent(card){
   html+='</div>';
   $('studentView').innerHTML=html;
 }
-function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設 PIN',RESCHEDULE_FEE:'即日改期費',FEE_PAID:'已收改期費'}[a]||a;}
+function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設密碼',RESCHEDULE_FEE:'即日改期費',FEE_PAID:'已收改期費'}[a]||a;}
 
 async function enterAdmin(){
   hideAll();$('adminView').classList.remove('hidden');$('adminNav').classList.remove('hidden');
@@ -285,7 +285,7 @@ function renderStudents(){
   let html='<div class="card"><h2>新增學生／即場開卡</h2>'+
     '<label>姓名</label><input id="newName">'+
     '<label>電話</label><input id="newPhone" inputmode="tel">'+
-    '<label>學生 PIN（俾學生自己揀，建議 6 位）</label><input id="newPin" inputmode="numeric">'+
+    '<label>學生密碼（俾學生自己揀，建議 6 位）</label><input id="newPin" inputmode="numeric">'+
     '<label>套票</label><select id="newPackage">'+packageOptions('pack10')+'</select>'+
     '<label>開始日期（通常係第一堂日期）</label><input id="newStart" type="date" value="'+dashboard.today+'">'+
     '<p><button class="primary" style="width:100%" onclick="addStudent()">開電子卡</button></p></div>';
@@ -316,8 +316,8 @@ function studentAdminHtml(v){
     '<p><button class="primary" style="width:100%" onclick="addPackage(\''+v.student.id+'\')">續卡</button></p>'+
     '<h3>手動扣堂</h3><select id="manualClass-'+v.student.id+'"><option>Ubound</option><option>Jump</option><option>Power</option><option>HIIT</option><option>Super Fit</option></select>'+
     '<p><button style="width:100%" onclick="manualDeduct(\''+v.student.id+'\',\''+esc(v.student.name)+'\')">扣一堂</button></p>'+
-    '<h3>重設學生 PIN</h3><input id="resetPin-'+v.student.id+'" inputmode="numeric" placeholder="新 PIN">'+
-    '<p><button style="width:100%" onclick="resetPin(\''+v.student.id+'\')">重設 PIN</button></p></div></div>';
+    '<h3>重設學生密碼</h3><input id="resetPin-'+v.student.id+'" inputmode="numeric" placeholder="新密碼">'+
+    '<p><button style="width:100%" onclick="resetPin(\''+v.student.id+'\')">重設密碼</button></p></div></div>';
   return html;
 }
 function filterStudents(){
@@ -371,10 +371,10 @@ async function freezePackage(packageId){
 }
 async function resetPin(studentId){
   const pin=$('resetPin-'+studentId).value;
-  if(!confirm('確認重設呢位學生嘅 PIN？'))return;
+  if(!confirm('確認重設呢位學生嘅密碼？'))return;
   try{
     const r=await call('apiResetStudentPin',[token,studentId,pin],event.target);
-    dashboard=r.dashboard;showMsg('學生 PIN 已重設。');
+    dashboard=r.dashboard;showMsg('學生密碼已重設。');
   }catch(e){fail(e);}
 }
 function renderReminders(){
@@ -404,17 +404,17 @@ function renderMore(){
     if(h.corrected)html+=' <span class="badge grey">已更正</span>';
     html+='</div>';
   });
-  html+='</div><div class="card"><h2>更改我嘅管理員 PIN</h2>'+
-    '<label>現有 PIN</label><input id="currentAdminPin" inputmode="numeric" type="password">'+
-    '<label>新 PIN</label><input id="newAdminPin" inputmode="numeric" type="password">'+
-    '<p><button class="dark" style="width:100%" onclick="changeAdminPin()">更改 PIN</button></p>'+
+  html+='</div><div class="card"><h2>更改我嘅管理員密碼</h2>'+
+    '<label>現有密碼</label><input id="currentAdminPin" inputmode="numeric" type="password">'+
+    '<label>新密碼</label><input id="newAdminPin" inputmode="numeric" type="password">'+
+    '<p><button class="dark" style="width:100%" onclick="changeAdminPin()">更改密碼</button></p>'+
     '<p class="small muted">資料存喺 LaiTing Google Sheet，扣堂紀錄只加唔刪。唔好分享資料庫 Sheet 俾學生。</p></div>';
   $('adminPage').innerHTML=html;
 }
 async function changeAdminPin(){
   try{
     await call('apiChangeAdminPin',[token,$('currentAdminPin').value,$('newAdminPin').value],event.target);
-    $('currentAdminPin').value='';$('newAdminPin').value='';showMsg('管理員 PIN 已更改。');
+    $('currentAdminPin').value='';$('newAdminPin').value='';showMsg('管理員密碼已更改。');
   }catch(e){fail(e);}
 }
 init();
