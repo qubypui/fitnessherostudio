@@ -200,6 +200,10 @@ section{padding:64px 0 8px}
 .class-btn.is-cancelled{opacity:.55}
 .class-btn.is-cancelled .avail{color:#b42318;background:#fdecea}
 .class-btn.is-cancelled .cname{text-decoration:line-through}
+.class-btn.is-info{border-style:dashed;background:var(--soft);color:inherit;text-decoration:none}
+.class-btn.is-info .avail{color:#1d7a3a;background:#e7f5ec}
+.class-btn.is-info.is-past{opacity:.45;cursor:not-allowed}
+.class-btn.is-info.is-past .avail{color:var(--muted);background:#fff}
 .rest-day{color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;font-weight:700}
 .selected-box{margin-top:14px;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
 .selected-box b{display:block;margin-bottom:8px}
@@ -540,7 +544,7 @@ section[id],#payment{scroll-margin-top:76px}
           <p class="none" id="selected-none">未揀任何課堂。</p>
           <div class="selected-chips" id="selected-chips"></div>
         </div>
-        <p class="reserve-note">只顯示荃灣店課堂。新蒲崗課堂報名請 WhatsApp <a href="https://wa.me/85266992116" target="_blank" rel="noopener">6699 2116</a>。提交後如課堂滿額、因人數不足取消，或付款資料有問題，我哋會盡快聯絡你確認。</p>
+        <p class="reserve-note">荃灣課堂可直接揀選報名；新蒲崗課堂只作顯示，報名請 WhatsApp <a href="https://wa.me/85266992116" target="_blank" rel="noopener">6699 2116</a>。提交後如課堂滿額、因人數不足取消，或付款資料有問題，我哋會盡快聯絡你確認。</p>
 
         <h3><span class="step-tag">STEP 3</span>填資料</h3>
         <div class="form-grid">
@@ -1080,7 +1084,7 @@ function fhSetAmountHints(scope, price, emptyText) {
       : {time: '19:30', label: 'HIIT', course: 'HIIT', sub: '荃灣 · 星期三輪流'};
   }
 
-  // Tsuen Wan classes only (San Po Kong books via WhatsApp 6699 2116).
+  // Tsuen Wan classes selectable; Thu San Po Kong shown info-only (WhatsApp 6699 2116).
   function classesFor(date) {
     if (date.getFullYear() === 2026 && date.getMonth() === 11 && date.getDate() === 31) return [];
     switch (date.getDay()) {
@@ -1097,7 +1101,9 @@ function fhSetAmountHints(scope, price, emptyText) {
         wednesdayClass(date)
       ];
       case 4: return [
-        {time: '19:30', label: 'Jump 彈床', course: 'Ubound 彈床 (Jump)', sub: '荃灣 · 音樂較慢、動作較簡單'}
+        {time: '19:00', label: 'Ubound 彈床', sub: '新蒲崗 Snap Fitness · 新蒲崗班・WhatsApp 6699 2116 報名', infoOnly: true},
+        {time: '19:30', label: 'Jump 彈床', course: 'Ubound 彈床 (Jump)', sub: '荃灣 · 音樂較慢、動作較簡單'},
+        {time: '20:00', label: 'Ubound 彈床', sub: '新蒲崗 Snap Fitness · 新蒲崗班・WhatsApp 6699 2116 報名', infoOnly: true}
       ];
       case 5: return [
         {time: '18:00', label: 'Power 槓鈴', course: 'Power 槓鈴', sub: '荃灣'},
@@ -1202,13 +1208,22 @@ function fhSetAmountHints(scope, price, emptyText) {
         label: cls.label, course: cls.course
       };
       var isPast = starts <= now;
-      var isCancelled = !!cancelledSet[c.dateKey + '|' + c.time];
-      var isSel = !!selected[classKey(c)] && !isCancelled;
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'class-btn' + (isCancelled ? ' is-cancelled' : '');
-      btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
-      if (isPast || isCancelled) btn.disabled = true;
+      var isCancelled = !cls.infoOnly && !!cancelledSet[c.dateKey + '|' + c.time];
+      var isSel = !cls.infoOnly && !!selected[classKey(c)] && !isCancelled;
+      var btn;
+      if (cls.infoOnly && !isPast) {
+        btn = document.createElement('a');
+        btn.href = 'https://wa.me/85266992116';
+        btn.target = '_blank';
+        btn.rel = 'noopener';
+        btn.setAttribute('aria-label', cls.time + ' ' + cls.label + '，' + cls.sub);
+      } else {
+        btn = document.createElement(cls.infoOnly ? 'div' : 'button');
+        if (!cls.infoOnly) btn.type = 'button';
+      }
+      btn.className = 'class-btn' + (isCancelled ? ' is-cancelled' : '') + (cls.infoOnly ? ' is-info' : '') + (cls.infoOnly && isPast ? ' is-past' : '');
+      if (!cls.infoOnly) btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+      if (!cls.infoOnly && (isPast || isCancelled)) btn.disabled = true;
       var time = document.createElement('span');
       time.className = 'ctime';
       time.textContent = cls.time;
@@ -1220,20 +1235,22 @@ function fhSetAmountHints(scope, price, emptyText) {
       name.appendChild(sub);
       var avail = document.createElement('span');
       avail.className = 'avail';
-      avail.textContent = isCancelled ? '取消' : (isPast ? '已開始' : '有位');
+      avail.textContent = cls.infoOnly ? (isPast ? '已開始' : 'WhatsApp 報名') : (isCancelled ? '取消' : (isPast ? '已開始' : '有位'));
       var tick = document.createElement('span');
       tick.className = 'tick';
       tick.textContent = '✓ 已揀';
       btn.appendChild(time);
       btn.appendChild(name);
       btn.appendChild(avail);
-      btn.appendChild(tick);
-      btn.addEventListener('click', function(){
-        if (selected[classKey(c)]) { delete selected[classKey(c)]; }
-        else { selected[classKey(c)] = c; }
-        renderSelected();
-        renderClasses();
-      });
+      if (!cls.infoOnly) {
+        btn.appendChild(tick);
+        btn.addEventListener('click', function(){
+          if (selected[classKey(c)]) { delete selected[classKey(c)]; }
+          else { selected[classKey(c)] = c; }
+          renderSelected();
+          renderClasses();
+        });
+      }
       classList.appendChild(btn);
     });
   }
