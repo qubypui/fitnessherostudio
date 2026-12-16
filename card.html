@@ -393,6 +393,45 @@ function renderReminders(){
   html+='</div>';
   $('adminPage').innerHTML=html;
 }
+
+var cancelNotifyData=null;
+function cancelNotifyMsg(data,n){
+  let msg='你好 '+n.name+'，唔好意思，Fitness Hero '+data.date+' '+data.time+' '+(data.label||'')+' 課堂因店舖原因取消，唔會扣堂。';
+  if(n.extended)msg+='你嘅套票使用限期已自動延長一星期'+(n.newExpiry?'（新到期日 '+n.newExpiry+'）':'')+'。';
+  msg+='請回覆我哋改期去其他日子，唔好意思造成不便🙏';
+  return msg;
+}
+function waLink(phone,msg){
+  let d=String(phone||'').replace(/\D/g,'');
+  if(d.length===8)d='852'+d;
+  return d.length>=11?'https://wa.me/'+d+'?text='+encodeURIComponent(msg):'';
+}
+function renderCancelNotify(){
+  if(!cancelNotifyData)return '';
+  const data=cancelNotifyData;
+  let html='<div class="card"><h2>通知已報名學生</h2><p class="muted small">'+esc(data.date)+' '+esc(data.time)+' '+esc(data.label||'')+' 已取消。逐個撳 WhatsApp 通知，訊息已預填好，你確認先 send；冇電話嘅撳複製訊息，再用 IG 或其他方法通知。</p>';
+  if(!(data.notify||[]).length)html+='<p class="muted">呢堂暫時冇已報名學生，唔使通知。</p>';
+  (data.notify||[]).forEach(function(n,i){
+    const msg=cancelNotifyMsg(data,n);const link=waLink(n.phone,msg);
+    html+='<div class="item"><div class="row"><div><b>'+esc(n.name)+'</b>'+(n.extended?' <span class="badge green">已延一星期</span>':'')+(n.ambiguous?' <span class="badge red">同名待確認</span>':(!n.matched?' <span class="badge grey">未開電子卡</span>':''))+
+      '<div class="small muted">'+(n.phone?'有電話，可 WhatsApp':'冇電話記錄，請複製訊息通知')+(n.newExpiry?'｜新到期 '+esc(n.newExpiry):'')+'</div></div>'+
+      (link?'<a class="button auto" target="_blank" rel="noopener" href="'+link+'">WhatsApp 通知</a>':'<button class="auto" onclick="copyCancelMsg('+i+')">複製訊息</button>')+
+      '</div></div>';
+  });
+  return html+'</div>';
+}
+async function copyCancelMsg(i){
+  const n=cancelNotifyData.notify[i];const msg=cancelNotifyMsg(cancelNotifyData,n);
+  try{await navigator.clipboard.writeText(msg);showMsg('已複製通知訊息俾 '+n.name+'。');}
+  catch(e){prompt('複製呢段訊息通知 '+n.name+'：',msg);}
+}
+async function showCancelNotify(date,time){
+  try{
+    const r=await call('apiCancelNotifyList',[token,date,time],event.target);
+    cancelNotifyData={date:r.date,time:r.time,label:r.label,notify:r.notify||[]};
+    renderAdminPage();showMsg('下面係通知名單，逐個 WhatsApp 通知學生。');
+  }catch(e){fail(e);}
+}
 function cancelClassOptions(dateStr){
   const d=new Date(dateStr+'T12:00:00');const dow=d.getDay();
   const wed=(function(){const anchor=Date.UTC(2026,11,16);const that=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());const weeks=Math.round((that-anchor)/(7*86400000));return ((weeks%2)+2)%2===0?{time:'19:30',className:'Super Fit',label:'Super Fit 全身訓練'}:{time:'19:30',className:'HIIT',label:'HIIT'};})();
@@ -417,7 +456,7 @@ async function cancelClass(){
   if(!confirm('確認取消 '+date+' '+parts[0]+' '+parts[2]+'？網站會顯示取消、唔俾報名，自動扣堂唔會扣。記得通知已報名學生改期；已報名學生套票會自動延長一星期。'))return;
   try{
     const r=await call('apiCancelClass',[token,{date:date,time:parts[0],className:parts[1],label:parts[2],note:$('cancelNote').value}],event.target);
-    dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已取消 '+date+' '+parts[0]+' '+parts[2]+'。'+((r.extended&&r.extended.length)?' 已延長一星期：'+r.extended.map(function(e){return e.name+'（到期 '+e.newExpiry+'）';}).join('、'):' 未有學生需要延長。'));
+    dashboard=r.dashboard;roster=r.roster;cancelNotifyData={date:r.date||date,time:r.time||parts[0],label:r.label||parts[2],notify:r.notify||[]};renderAdminPage();showMsg('已取消 '+date+' '+parts[0]+' '+parts[2]+'。'+((r.extended&&r.extended.length)?' 已延長一星期：'+r.extended.map(function(e){return e.name+'（到期 '+e.newExpiry+'）';}).join('、'):' 未有學生需要延長。'));
   }catch(e){fail(e);}
 }
 async function restoreClass(date,time,label){
@@ -428,16 +467,16 @@ async function restoreClass(date,time,label){
   }catch(e){fail(e);}
 }
 function renderMore(){
-  let html='<div class="card"><h2>取消課堂</h2><p class="muted small">揀日期同課堂撳取消，網站月曆嗰堂會顯示「取消」唔俾報，自動扣堂唔會扣，報名表名單唔使刪。記得通知已報名學生改期；已報名學生套票會自動延長一星期。</p>'+
+  let html='<div class="card"><h2>取消課堂</h2><p class="muted small">揀日期同課堂撳取消，網站月曆嗰堂會顯示「取消」唔俾報，自動扣堂唔會扣，報名表名單唔使刪。取消後下面會列出已報名學生，逐個 WhatsApp 通知改期；已報名學生套票會自動延長一星期。</p>'+
   '<label>日期</label><input id="cancelDate" type="date" value="'+dashboard.today+'" onchange="updateCancelOptions()">'+
   '<label>課堂</label><select id="cancelClass"></select>'+
   '<label>備註（可選）</label><input id="cancelNote" placeholder="例如 人數不足">'+
   '<p><button class="dark" style="width:100%" onclick="cancelClass()">取消呢堂</button></p><h3>已取消課堂</h3>';
   if(!(dashboard.cancelledClasses||[]).length)html+='<p class="muted">暫時冇取消課堂。</p>';
   (dashboard.cancelledClasses||[]).forEach(function(c){
-    html+='<div class="item"><div class="row"><div><b>'+esc(c.date)+' '+esc(c.time)+' '+esc(c.label||c.className)+'</b> <span class="badge red">已取消</span><div class="small muted">'+esc(c.cancelledBy||'')+(c.note?'｜'+esc(c.note):'')+'</div></div><button class="auto" onclick="restoreClass(\''+c.date+'\',\''+c.time+'\',\''+esc(c.label||c.className)+'\')">恢復</button></div></div>';
+    html+='<div class="item"><div class="row"><div><b>'+esc(c.date)+' '+esc(c.time)+' '+esc(c.label||c.className)+'</b> <span class="badge red">已取消</span><div class="small muted">'+esc(c.cancelledBy||'')+(c.note?'｜'+esc(c.note):'')+'</div></div><button class="auto" onclick="showCancelNotify(\''+c.date+'\',\''+c.time+'\')">通知學生</button><button class="auto" onclick="restoreClass(\''+c.date+'\',\''+c.time+'\',\''+esc(c.label||c.className)+'\')">恢復</button></div></div>';
   });
-  html+='</div><div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始 30 分鐘內會按報名表自動扣 1 堂；認唔到或者冇套票會跳過並列喺下面。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
+  html+='</div>'+renderCancelNotify()+'<div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始 30 分鐘內會按報名表自動扣 1 堂；認唔到或者冇套票會跳過並列喺下面。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
   if(!(dashboard.autoDeductResults||[]).length)html+='<p class="muted">今日暫時未有自動扣堂結果。</p>';
   (dashboard.autoDeductResults||[]).forEach(function(r){
     const badge=r.status==='deducted'?'<span class="badge green">已扣</span>':(r.status==='skipped'?'<span class="badge red">跳過</span>':'<span class="badge grey">'+esc(r.status==='corrected'?'已更正':'已扣過')+'</span>');
