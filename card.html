@@ -397,7 +397,7 @@ function renderReminders(){
 var cancelNotifyData=null;
 function cancelNotifyMsg(data,n){
   let msg='你好 '+n.name+'，唔好意思，Fitness Hero '+data.date+' '+data.time+' '+(data.label||'')+' 課堂因店舖原因取消，唔會扣堂。';
-  if(n.extended)msg+='你嘅套票使用限期已自動延長一星期'+(n.newExpiry?'（新到期日 '+n.newExpiry+'）':'')+'。';
+  if(n.matched&&n.extended)msg+='你嘅套票使用限期已自動延長一星期'+(n.newExpiry?'（新到期日 '+n.newExpiry+'）':'')+'。';
   msg+='請回覆我哋改期去其他日子，唔好意思造成不便🙏';
   return msg;
 }
@@ -414,8 +414,8 @@ function renderCancelNotify(){
   (data.notify||[]).forEach(function(n,i){
     const msg=cancelNotifyMsg(data,n);const link=waLink(n.phone,msg);
     const igLink=n.igId?'https://www.instagram.com/'+encodeURIComponent(n.igId)+'/':'';
-    html+='<div class="item"><div class="row"><div><b>'+esc(n.name)+'</b>'+(n.extended?' <span class="badge green">已延一星期</span>':'')+(n.ambiguous?' <span class="badge red">同名待確認</span>':(!n.matched?' <span class="badge grey">未開電子卡</span>':''))+
-      '<div class="small muted">'+(n.phone?'有電話，可 WhatsApp':(n.igId?'IG @'+esc(n.igId)+'，撳 IG 通知再貼訊息':'冇聯絡記錄，請複製訊息通知'))+(n.newExpiry?'｜新到期 '+esc(n.newExpiry):'')+'</div></div>'+
+    html+='<div class="item"><div class="row"><div><b>'+esc(n.name)+'</b>'+(n.matched&&n.extended?' <span class="badge green">已延一星期</span>':'')+(n.ambiguous?' <span class="badge red">同名待確認</span>':(!n.matched?' <span class="badge grey">未開電子卡</span>':''))+
+      '<div class="small muted">'+(n.phone?'有電話，可 WhatsApp':(n.igId?'IG @'+esc(n.igId)+'，撳 IG 通知再貼訊息':'冇聯絡記錄，請複製訊息通知'))+(n.matched&&n.newExpiry?'｜新到期 '+esc(n.newExpiry):'')+'</div></div>'+
       (link?'<a class="button auto" target="_blank" rel="noopener" href="'+link+'">WhatsApp 通知</a>':(igLink?'<a class="button auto" target="_blank" rel="noopener" href="'+igLink+'">IG 通知</a><button class="auto" onclick="copyCancelMsg('+i+')">複製訊息</button>':'<button class="auto" onclick="copyCancelMsg('+i+')">複製訊息</button>'))+
       '</div></div>';
   });
