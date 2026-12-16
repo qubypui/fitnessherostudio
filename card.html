@@ -409,13 +409,14 @@ function waLink(phone,msg){
 function renderCancelNotify(){
   if(!cancelNotifyData)return '';
   const data=cancelNotifyData;
-  let html='<div class="card"><h2>通知已報名學生</h2><p class="muted small">'+esc(data.date)+' '+esc(data.time)+' '+esc(data.label||'')+' 已取消。逐個撳 WhatsApp 通知，訊息已預填好，你確認先 send；冇電話嘅撳複製訊息，再用 IG 或其他方法通知。</p>';
+  let html='<div class="card"><h2>通知已報名學生</h2><p class="muted small">'+esc(data.date)+' '+esc(data.time)+' '+esc(data.label||'')+' 已取消。逐個撳 WhatsApp 或 IG 通知；WhatsApp 訊息已預填好，你確認先 send，IG 就先複製訊息再貼上。未開電子卡學生會用報名表最新聯絡方法。</p>';
   if(!(data.notify||[]).length)html+='<p class="muted">呢堂暫時冇已報名學生，唔使通知。</p>';
   (data.notify||[]).forEach(function(n,i){
     const msg=cancelNotifyMsg(data,n);const link=waLink(n.phone,msg);
+    const igLink=n.igId?'https://www.instagram.com/'+encodeURIComponent(n.igId)+'/':'';
     html+='<div class="item"><div class="row"><div><b>'+esc(n.name)+'</b>'+(n.extended?' <span class="badge green">已延一星期</span>':'')+(n.ambiguous?' <span class="badge red">同名待確認</span>':(!n.matched?' <span class="badge grey">未開電子卡</span>':''))+
-      '<div class="small muted">'+(n.phone?'有電話，可 WhatsApp':'冇電話記錄，請複製訊息通知')+(n.newExpiry?'｜新到期 '+esc(n.newExpiry):'')+'</div></div>'+
-      (link?'<a class="button auto" target="_blank" rel="noopener" href="'+link+'">WhatsApp 通知</a>':'<button class="auto" onclick="copyCancelMsg('+i+')">複製訊息</button>')+
+      '<div class="small muted">'+(n.phone?'有電話，可 WhatsApp':(n.igId?'IG @'+esc(n.igId)+'，撳 IG 通知再貼訊息':'冇聯絡記錄，請複製訊息通知'))+(n.newExpiry?'｜新到期 '+esc(n.newExpiry):'')+'</div></div>'+
+      (link?'<a class="button auto" target="_blank" rel="noopener" href="'+link+'">WhatsApp 通知</a>':(igLink?'<a class="button auto" target="_blank" rel="noopener" href="'+igLink+'">IG 通知</a><button class="auto" onclick="copyCancelMsg('+i+')">複製訊息</button>':'<button class="auto" onclick="copyCancelMsg('+i+')">複製訊息</button>'))+
       '</div></div>';
   });
   return html+'</div>';
