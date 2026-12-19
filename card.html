@@ -478,7 +478,7 @@ function renderMore(){
   (dashboard.cancelledClasses||[]).forEach(function(c){
     html+='<div class="item"><div class="row"><div><b>'+esc(c.date)+' '+esc(c.time)+' '+esc(c.label||c.className)+'</b> <span class="badge red">已取消</span><div class="small muted">'+esc(c.cancelledBy||'')+(c.note?'｜'+esc(c.note):'')+'</div></div><button class="auto" onclick="showCancelNotify(\''+c.date+'\',\''+c.time+'\')">通知學生</button><button class="auto" onclick="restoreClass(\''+c.date+'\',\''+c.time+'\',\''+esc(c.label||c.className)+'\')">恢復</button></div></div>';
   });
-  html+='</div>'+renderCancelNotify()+'<div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始 30 分鐘內會按報名表自動扣 1 堂；認唔到或者冇套票會跳過並列喺下面。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
+  html+='</div>'+renderCancelNotify()+'<div class="card"><h2>課堂開始自動扣堂</h2><p class="muted small">開咗之後，課堂開始時會先自動扣已報名嘅學生 1 堂；當晚約 23:00 會再覆查全日名單，未扣嘅（例如課後同日補報、或者課後先續卡，開始日期填上堂當日）會自動補扣，已扣嘅唔會重複扣，唔使人手補。跨日補報唔會自動扣，要管理員確認先扣；已取消課堂唔會扣。認唔到或者冇有效套票會跳過並列喺下面待跟進，同日開卡／續卡後會再自動補扣。扣錯可以喺最近紀錄更正。</p><p><button class="'+(dashboard.autoDeduct?'dark':'primary')+'" style="width:100%" onclick="toggleAutoDeduct()">'+(dashboard.autoDeduct?'自動扣堂：開（撳嚟關閉）':'自動扣堂：關（撳嚟開啟）')+'</button></p><h3>今日自動扣堂結果</h3>';
   if(!(dashboard.autoDeductResults||[]).length)html+='<p class="muted">今日暫時未有自動扣堂結果。</p>';
   (dashboard.autoDeductResults||[]).forEach(function(r){
     const badge=r.status==='deducted'?'<span class="badge green">已扣</span>':(r.status==='skipped'?'<span class="badge red">跳過</span>':'<span class="badge grey">'+esc(r.status==='corrected'?'已更正':'已扣過')+'</span>');
