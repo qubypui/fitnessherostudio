@@ -399,6 +399,11 @@ function cancelNotifyMsg(data,n){
   const d=new Date(String(data.date||'')+'T12:00:00');
   const weekdays=['日','一','二','三','四','五','六'];
   const dateText=isNaN(d)?String(data.date||''):((d.getMonth()+1)+'月'+d.getDate()+'日星期'+weekdays[d.getDay()]);
+  if(data.kind==='change'){
+    const from=String(data.fromLabel||'').replace(/\s*(彈床|槓鈴|全身訓練)$/,'');
+    const to=String(data.toLabel||'').replace(/\s*(彈床|槓鈴|全身訓練)$/,'');
+    return 'Hello '+n.name+'🥹 唔好意思，'+dateText+data.time+'課堂臨時由'+from+'改為'+to+'🙏🏻 如果唔想上'+to+'，想改期就話我知啦🙏🏻';
+  }
   const label=String(data.label||'').replace(/\s*(彈床|槓鈴|全身訓練)$/,'');
   return 'Hello '+n.name+'🥹 唔好意思，'+dateText+data.time+' '+label+'課堂取消🙏🏻';
 }
@@ -410,7 +415,7 @@ function waLink(phone,msg){
 function renderCancelNotify(){
   if(!cancelNotifyData)return '';
   const data=cancelNotifyData;
-  let html='<div class="card"><h2>通知已報名學生</h2><p class="muted small">'+esc(data.date)+' '+esc(data.time)+' '+esc(data.label||'')+' 已取消。逐個撳 WhatsApp 或 IG 通知；WhatsApp 訊息已預填好，你確認先 send，IG 就先複製訊息再貼上。未開電子卡學生會用報名表最新聯絡方法。</p>';
+  let html='<div class="card"><h2>通知已報名學生</h2><p class="muted small">'+esc(data.date)+' '+esc(data.time)+' '+(data.kind==='change'?('臨時由 '+esc(data.fromLabel||'')+' 改為 '+esc(data.toLabel||'')):(esc(data.label||'')+' 已取消'))+'。逐個撳 WhatsApp 或 IG 通知；WhatsApp 訊息已預填好，你確認先 send，IG 就先複製訊息再貼上。未開電子卡學生會用報名表最新聯絡方法。</p>';
   if(!(data.notify||[]).length)html+='<p class="muted">呢堂暫時冇已報名學生，唔使通知。</p>';
   (data.notify||[]).forEach(function(n,i){
     const msg=cancelNotifyMsg(data,n);const link=waLink(n.phone,msg);
@@ -468,8 +473,50 @@ async function restoreClass(date,time,label){
     dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已恢復課堂。');
   }catch(e){fail(e);}
 }
+
+function updateChangeOptions(){
+  const sel=$('changeClass');if(!sel)return;
+  const opts=cancelClassOptions($('changeDate').value);
+  sel.innerHTML=opts.length?opts.map(function(o){return '<option value="'+o.time+'|'+esc(o.className)+'|'+esc(o.label)+'">'+o.time+' '+esc(o.label)+'</option>';}).join(''):'<option value="">嗰日冇課堂／休息</option>';
+}
+async function changeClassItem(){
+  const v=$('changeClass').value;if(!v){showMsg('嗰日冇課堂可以改。','error');return;}
+  const parts=v.split('|');const date=$('changeDate').value;const to=$('changeTo').value;
+  const toLabel=$('changeTo').options[$('changeTo').selectedIndex].text;
+  if(!confirm('確認將 '+date+' '+parts[0]+' '+parts[2]+' 臨時改為 '+toLabel+'？網站月曆會即刻顯示新項目俾人報，報名表標題會跟住改，已報名學生名單唔會郁。記得通知已報名學生。'))return;
+  try{
+    const r=await call('apiChangeClass',[token,{date:date,time:parts[0],toClassName:to,note:$('changeNote').value}],event.target);
+    dashboard=r.dashboard;roster=r.roster;
+    cancelNotifyData={kind:'change',date:r.date||date,time:r.time||parts[0],fromLabel:r.fromLabel,toLabel:r.toLabel,notify:r.notify||[]};
+    renderAdminPage();showMsg('已改項目：'+date+' '+parts[0]+' 而家係 '+r.toLabel+'，網站同報名表已同步。下面逐個通知已報名學生。');
+  }catch(e){fail(e);}
+}
+async function showChangeNotify(date,time){
+  try{
+    const r=await call('apiChangeNotifyList',[token,date,time],event.target);
+    cancelNotifyData={kind:'change',date:r.date,time:r.time,fromLabel:r.fromLabel,toLabel:r.toLabel,notify:r.notify||[]};
+    renderAdminPage();showMsg('下面係通知名單，逐個 WhatsApp 通知學生改咗項目。');
+  }catch(e){fail(e);}
+}
+async function restoreChangedClass(date,time,fromLabel,toLabel){
+  if(!confirm('確認還原 '+date+' '+time+'？會由 '+toLabel+' 改返做原本嘅 '+fromLabel+'，網站同報名表會跟住還原。'))return;
+  try{
+    const r=await call('apiRestoreChangedClass',[token,date,time],event.target);
+    dashboard=r.dashboard;roster=r.roster;cancelNotifyData=null;renderAdminPage();showMsg('已還原原本項目。');
+  }catch(e){fail(e);}
+}
 function renderMore(){
-  let html='<div class="card"><h2>取消課堂</h2><p class="muted small">揀日期同課堂撳取消，網站月曆嗰堂會顯示「取消」唔俾報，自動扣堂唔會扣，報名表名單唔使刪。取消後下面會列出已報名學生，逐個 WhatsApp 通知改期；已報名學生套票會自動延長一星期。</p>'+
+  let html='<div class="card"><h2>臨時改項目</h2><p class="muted small">邊日邊堂突然轉項目，喺度改就得，唔使經過任何人：揀日期、原本課堂、改做邊個項目，網站月曆即刻顯示新項目俾人報，報名表標題跟住改，已報名學生名單唔會郁。改完下面會列出已報名學生，逐個 WhatsApp 通知。</p>'+
+  '<label>日期</label><input id="changeDate" type="date" value="'+dashboard.today+'" onchange="updateChangeOptions()">'+
+  '<label>原本課堂</label><select id="changeClass"></select>'+
+  '<label>改做</label><select id="changeTo"><option value="Ubound">Ubound 彈床</option><option value="Jump">Jump 彈床</option><option value="Power">Power 槓鈴</option><option value="HIIT">HIIT</option><option value="Super Fit">Super Fit 全身訓練</option></select>'+
+  '<label>備註（可選）</label><input id="changeNote" placeholder="例如 教練臨時調動">'+
+  '<p><button class="dark" style="width:100%" onclick="changeClassItem()">改呢堂項目</button></p><h3>已改項目課堂</h3>';
+  if(!(dashboard.changedClasses||[]).length)html+='<p class="muted">暫時冇改項目課堂。</p>';
+  (dashboard.changedClasses||[]).forEach(function(c){
+    html+='<div class="item"><div class="row"><div><b>'+esc(c.date)+' '+esc(c.time)+' '+esc(c.fromLabel||c.fromClassName)+' → '+esc(c.toLabel||c.toClassName)+'</b> <span class="badge green">已改項目</span><div class="small muted">'+esc(c.changedBy||'')+(c.note?'｜'+esc(c.note):'')+'</div></div><button class="auto" onclick="showChangeNotify(\''+c.date+'\',\''+c.time+'\')">通知學生</button><button class="auto" onclick="restoreChangedClass(\''+c.date+'\',\''+c.time+'\',\''+esc(c.fromLabel||c.fromClassName)+'\',\''+esc(c.toLabel||c.toClassName)+'\')">還原</button></div></div>';
+  });
+  html+='</div><div class="card"><h2>取消課堂</h2><p class="muted small">揀日期同課堂撳取消，網站月曆嗰堂會顯示「取消」唔俾報，自動扣堂唔會扣，報名表名單唔使刪。取消後下面會列出已報名學生，逐個 WhatsApp 通知改期；已報名學生套票會自動延長一星期。</p>'+
   '<label>日期</label><input id="cancelDate" type="date" value="'+dashboard.today+'" onchange="updateCancelOptions()">'+
   '<label>課堂</label><select id="cancelClass"></select>'+
   '<label>備註（可選）</label><input id="cancelNote" placeholder="例如 人數不足">'+
@@ -502,7 +549,7 @@ function renderMore(){
     '<label>新密碼</label><input id="newAdminPin" inputmode="numeric" type="password">'+
     '<p><button class="dark" style="width:100%" onclick="changeAdminPin()">更改密碼</button></p>'+
     '<p class="small muted">資料存喺 LaiTing Google Sheet，扣堂紀錄只加唔刪。唔好分享資料庫 Sheet 俾學生。</p></div>';
-  $('adminPage').innerHTML=html;updateCancelOptions();
+  $('adminPage').innerHTML=html;updateCancelOptions();updateChangeOptions();
 }
 async function toggleAutoDeduct(){
   try{
