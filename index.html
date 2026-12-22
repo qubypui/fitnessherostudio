@@ -1749,6 +1749,57 @@ document.getElementById('fh-send').onclick=function(){ask(input.value);};
 input.addEventListener('keydown',function(e){if(e.key==='Enter')ask(input.value);});
 })();
 </script>
+
+<script>
+/* Remember booking details on this device only (LaiTing, 2026-12-22):
+ * returning students should not have to retype name/contact every time. */
+(function () {
+  var KEY = 'fh_booking_profile';
+  var nameEl = document.getElementById('r-name');
+  var contactEl = document.getElementById('r-contact');
+  var purchaseEl = document.getElementById('r-purchase');
+  if (!nameEl || !contactEl || !purchaseEl) return;
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        name: nameEl.value.trim(),
+        contact: contactEl.value.trim(),
+        purchase: purchaseEl.value
+      }));
+    } catch (e) {}
+  }
+  var note = document.createElement('p');
+  note.className = 'reserve-note';
+  note.id = 'fh-remember-note';
+  note.hidden = true;
+  note.innerHTML = '已自動填返你上次嘅資料（只存喺呢部電話）。' +
+    '<button type="button" class="copy-btn" id="fh-remember-clear">清除已記住資料</button>';
+  purchaseEl.closest('.form-grid').after(note);
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && (saved.name || saved.contact)) {
+      if (saved.name) nameEl.value = saved.name;
+      if (saved.contact) contactEl.value = saved.contact;
+      if (saved.purchase) {
+        purchaseEl.value = saved.purchase;
+        purchaseEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      note.hidden = false;
+    }
+  } catch (e) {}
+  [nameEl, contactEl].forEach(function (el) {
+    el.addEventListener('input', save);
+    el.addEventListener('change', save);
+  });
+  purchaseEl.addEventListener('change', save);
+  document.getElementById('fh-remember-clear').addEventListener('click', function () {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    nameEl.value = ''; contactEl.value = ''; purchaseEl.value = '';
+    purchaseEl.dispatchEvent(new Event('change', { bubbles: true }));
+    note.hidden = true;
+  });
+})();
+</script>
 </body>
 
 </html>
