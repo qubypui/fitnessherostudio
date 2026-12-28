@@ -419,7 +419,7 @@ section[id],#payment{scroll-margin-top:76px}
         </div>
         <div class="body">
           <p>用槓鈴做全身力量訓練，喺教練指導下逐步加重，練出力量同線條。</p>
-          <div class="meta"><span>星期一、二、五、日</span></div>
+          <div class="meta"><span>星期一、五、日</span></div>
         </div>
       </article>
 
@@ -474,7 +474,6 @@ section[id],#payment{scroll-margin-top:76px}
           <div class="day-name">星期二</div>
           <div class="slots">
             <div class="slot" data-type="trampoline"><span class="time">19:20</span><span class="name">Jump 彈床</span><span class="where">荃灣 · 音樂較慢、動作較簡單</span></div>
-            <div class="slot" data-type="power"><span class="time">20:30</span><span class="name">Power 槓鈴</span><span class="where">荃灣</span></div>
           </div>
         </div>
         <div class="day" data-day="3">
@@ -512,6 +511,7 @@ section[id],#payment{scroll-margin-top:76px}
           </div>
         </div>
       </div>
+      <p class="tt-note">2027年1月時間表：星期二只上 Jump 19:20–20:20（已取消星期二 Power）；星期三 1月6、20日 HIIT，1月13、27日 Super Fit（19:30–21:00），星期三 Ubound 18:00 及星期五 Power 18:00 照舊。</p>
       <p class="tt-note">新蒲崗課堂收費及報名，請 WhatsApp <a href="https://wa.me/85266992116" target="_blank" rel="noopener">6699 2116</a> 查詢。以下試堂及套票價錢只適用於荃灣店。</p>
     </div>
   </section>
@@ -1095,8 +1095,7 @@ function fhSetAmountHints(scope, price, emptyText) {
         {time: '20:30', label: 'Power 槓鈴', course: 'Power 槓鈴', sub: '荃灣'}
       ];
       case 2: return [
-        {time: '19:20', label: 'Jump 彈床', course: 'Ubound 彈床 (Jump)', sub: '荃灣 · 音樂較慢、動作較簡單'},
-        {time: '20:30', label: 'Power 槓鈴', course: 'Power 槓鈴', sub: '荃灣'}
+        {time: '19:20', label: 'Jump 彈床', course: 'Ubound 彈床 (Jump)', sub: '荃灣 · 音樂較慢、動作較簡單'}
       ];
       case 3: return [
         {time: '18:00', label: 'Ubound 彈床', course: 'Ubound 彈床 (Jump)', sub: '荃灣'},
@@ -1653,7 +1652,7 @@ var KB=[
 {k:['試堂','幾錢','價錢','收費','套票','幾多錢'],a:'荃灣店收費：\n\n• 新客單次體驗：$128\n• 新客三堂體驗套票：$298（由第一堂起計一個月內用晒）\n• 單次課堂：$180\n• 五堂套票：$750（2 個月）\n• 十堂套票：$1,200（4 個月）\n\n新客試堂當日即場開標準套票，套票價即減 $100。',act:[['睇收費及付款','#pricing']]},
 {k:['付款','payme','fps','轉數快','恒生','點俾錢'],a:'我哋接受 PayMe、恒生轉賬同 FPS 轉數快。\n\n新客要先付款先可以報名。撳下面去付款區，揀好方案之後會顯示應付金額，照住入數就得，唔使自己計。付款後記得 WhatsApp 9819 8672 傳付款截圖。',act:[['去付款區','#payment']]},
 {k:['報名','預約','book','點報'],a:'報名好簡單：\n\n1. 喺網站揀方案同付款（新客先付款）\n2. 去「網上報名」月曆揀日期同課堂，可以一次揀多堂\n3. 填姓名同聯絡方法（WhatsApp 電話或者 IG ID 都得）\n4. 提交之後，我哋確認到就會聯絡你',act:[['網上報名','#booking'],['睇收費','#pricing']]},
-{k:['時間表','幾點','星期','幾時有堂','schedule'],a:'每週課堂大致係：\n\n• 星期一：Ubound 19:15、Power 20:30\n• 星期二：Jump 19:20、Power 20:30\n• 星期三：Ubound 18:00；19:30 HIIT／Super Fit 輪流\n• 星期四：Jump 19:30\n• 星期五：Power 18:00、Ubound 19:15、Power 20:30\n• 星期六：荃灣休息\n• 星期日：Ubound 12:00、Power 13:15\n\n2026 年 12 月 31 日休息。實際日子以網站月曆為準。',act:[['睇時間表','#timetable'],['網上報名','#booking']]},
+{k:['時間表','幾點','星期','幾時有堂','schedule'],a:'每週課堂大致係：\n\n• 星期一：Ubound 19:15、Power 20:30\n• 星期二：Jump 19:20\n• 星期三：Ubound 18:00；19:30 HIIT／Super Fit 輪流（2027年1月6、20日 HIIT，1月13、27日 Super Fit）\n• 星期四：Jump 19:30（荃灣）；新蒲崗 Snap Fitness Ubound 19:00、20:00，報名 WhatsApp 6699 2116\n• 星期五：Power 18:00、Ubound 19:15、Power 20:30\n• 星期六：荃灣休息\n• 星期日：Ubound 12:00、Power 13:15\n\n2026 年 12 月 31 日休息。實際日子以網站月曆為準。',act:[['睇時間表','#timetable'],['網上報名','#booking']]},
 {k:['ubound','彈床','jump'],a:'彈床班分兩種：\n\n• Jump（星期二、四）：音樂節奏較慢、動作較簡單，啱新手\n• Ubound（其他日子）：節奏快啲、挑戰大啲，燃燒感強\n\n彈床有避震，對膝頭衝擊較細，同時練到全身協調、核心同平衡。',act:[['睇課程','#courses']]},
 {k:['power','槓鈴','重訓','肌肉'],a:'Power 係槓鈴力量訓練，跟音樂節奏做深蹲、推舉等動作，練全身肌肉同力量。教練會按你程度調校重量，新手都玩得。',act:[['睇課程','#courses']]},
 {k:['hiit','高強度'],a:'HIIT 係高強度間歇訓練，短時間爆發加休息交替，心肺消耗大。星期三 19:30 同 Super Fit 輪流上堂，實際日子睇網站月曆。',act:[['睇時間表','#timetable']]},
