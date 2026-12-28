@@ -198,11 +198,11 @@ function renderStudent(card){
     html+='<div class="card"><div class="row"><div><h2>'+esc(p.label)+'</h2><div class="muted">'+(p.cardNumber?'第 '+p.cardNumber+' 次開卡｜':'')+'到期日 '+esc(p.expiryDate)+'</div></div><div class="auto">'+expiryText(p)+'</div></div>'+stamps(p)+'<p><b>剩 '+p.remaining+' / '+p.total+' 堂</b></p></div>';
   });
   if(card.packages.length){     html+='<div class="card"><h2>開卡紀錄</h2>'+(card.packages.length>5?'<div class="small muted" style="margin:4px 0 8px">顯示最近 5 次，喺框入面上下碌可以睇返之前嘅紀錄</div>':''); html+='<div style="max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch">';     card.packages.slice().sort(function(a,b){return (b.cardNumber||0)-(a.cardNumber||0);}).forEach(function(p){       const n=p.cardNumber||(card.packages.length-card.packages.indexOf(p));       html+='<div class="item"><b>第 '+n+' 次開卡</b>'+(inUse&&p.id===inUse.id?' <span class="badge green">而家用緊</span>':'')+'<div class="small muted">'+esc(p.openedDate||p.startDate)+'｜'+esc(p.label)+'</div></div>';     });     html+='</div></div>';   }   html+='<div class="card"><h2>上堂／套票紀錄</h2>';
-  if(!card.history.length)html+='<p class="muted">未有紀錄。</p>';
+  if(!card.history.length)html+='<p class="muted">未有紀錄。</p>'; if(card.history.length>5)html+='<div class="small muted" style="margin:4px 0 8px">喺框入面上下碌可以睇返之前嘅紀錄</div>'; html+='<div style="max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch">';
   card.history.forEach(function(h){
     html+='<div class="item"><b>'+esc(h.className||actionLabel(h.action))+'</b> <span class="muted">'+esc(h.classDate||'')+'</span><div class="small muted">'+esc(h.note||'')+(h.balanceAfter!==''?'｜剩 '+h.balanceAfter+' 堂':'')+'</div></div>';
   });
-  html+='</div>';
+  html+='</div></div>';
   $('studentView').innerHTML=html;
 }
 function actionLabel(a){return {DEDUCT:'扣堂',CORRECTION:'更正加返堂',OPEN_PACKAGE:'開立套票',FREEZE:'凍結套票',PIN_RESET:'重設密碼',RESCHEDULE_FEE:'即日改期費',FEE_PAID:'已收改期費',AUTO_SKIP:'自動扣堂跳過',EXTEND_EXPIRY:'延長到期日'}[a]||a;}
