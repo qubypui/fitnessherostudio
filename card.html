@@ -189,15 +189,15 @@ function renderStudent(card){
   hideAll();$('studentView').classList.remove('hidden');
   let html='<div class="card"><div class="row"><div><h1 style="margin:0">'+esc(card.student.name)+'</h1><div class="muted">電子套票卡</div></div><button class="auto" onclick="logout()">登出</button></div>';
   html+='<p style="margin-top:18px"><span class="big">'+card.totalRemaining+'</span> <b>堂剩餘</b></p>';
-  if(card.nextExpiry)html+='<p>最近到期日：<b>'+esc(card.nextExpiry)+'</b></p>';
+  if(card.nextExpiry)html+='<p>最近到期日：<b>'+esc(card.nextExpiry)+'</b></p>';   const inUse=card.packages.filter(function(p){return p.remaining>0&&p.daysLeft>=0&&p.startDate<=card.today;})     .sort(function(a,b){return a.expiryDate.localeCompare(b.expiryDate);})[0];   if(inUse&&inUse.cardNumber)html+='<p>而家用緊嗰張係 <b>第 '+inUse.cardNumber+' 次開卡</b>（'+esc(inUse.label)+'）</p>';
   if(card.unpaidFeeTotal>0)html+='<div class="warn"><b>未付改期費：$'+card.unpaidFeeTotal+'</b><br><span class="small">即日改期費每筆 $50，請下次上堂前付清，唔該。</span></div>';
   const urgent=card.packages.find(function(p){return p.remaining>0&&p.daysLeft<=7;});
   if(urgent)html+='<div class="warn"><b>到期提示：</b>'+esc(urgent.label)+' '+expiryText(urgent)+'，記得預約上堂用埋佢。</div>';
   html+='</div>';
   card.packages.forEach(function(p){
-    html+='<div class="card"><div class="row"><div><h2>'+esc(p.label)+'</h2><div class="muted">到期日 '+esc(p.expiryDate)+'</div></div><div class="auto">'+expiryText(p)+'</div></div>'+stamps(p)+'<p><b>剩 '+p.remaining+' / '+p.total+' 堂</b></p></div>';
+    html+='<div class="card"><div class="row"><div><h2>'+esc(p.label)+'</h2><div class="muted">'+(p.cardNumber?'第 '+p.cardNumber+' 次開卡｜':'')+'到期日 '+esc(p.expiryDate)+'</div></div><div class="auto">'+expiryText(p)+'</div></div>'+stamps(p)+'<p><b>剩 '+p.remaining+' / '+p.total+' 堂</b></p></div>';
   });
-  html+='<div class="card"><h2>上堂／套票紀錄</h2>';
+  if(card.packages.length){     html+='<div class="card"><h2>開卡紀錄</h2>';     card.packages.slice().sort(function(a,b){return (b.cardNumber||0)-(a.cardNumber||0);}).forEach(function(p){       const n=p.cardNumber||(card.packages.length-card.packages.indexOf(p));       html+='<div class="item"><b>第 '+n+' 次開卡</b>'+(inUse&&p.id===inUse.id?' <span class="badge green">而家用緊</span>':'')+'<div class="small muted">'+esc(p.openedDate||p.startDate)+'｜'+esc(p.label)+'</div></div>';     });     html+='</div>';   }   html+='<div class="card"><h2>上堂／套票紀錄</h2>';
   if(!card.history.length)html+='<p class="muted">未有紀錄。</p>';
   card.history.forEach(function(h){
     html+='<div class="item"><b>'+esc(h.className||actionLabel(h.action))+'</b> <span class="muted">'+esc(h.classDate||'')+'</span><div class="small muted">'+esc(h.note||'')+(h.balanceAfter!==''?'｜剩 '+h.balanceAfter+' 堂':'')+'</div></div>';
@@ -309,11 +309,11 @@ function renderStudents(){
 }
 function studentAdminHtml(v){
   let html='<div class="item studentItem" data-search="'+esc((v.student.name+' '+v.student.phone).toLowerCase())+'">'+
-    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'</div><div class="small muted">所屬：'+esc(ownerLabel(v.student.owner))+'</div>'+(v.unpaidFeeTotal>0?'<span class="badge red">未付改期費 $'+v.unpaidFeeTotal+'</span>':'')+'</div>'+
+    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'｜已開卡 '+(v.packageCount||v.packages.length)+' 次</div><div class="small muted">所屬：'+esc(ownerLabel(v.student.owner))+'</div>'+(v.unpaidFeeTotal>0?'<span class="badge red">未付改期費 $'+v.unpaidFeeTotal+'</span>':'')+'</div>'+
     '<button class="auto" onclick="toggleStudent(\''+v.student.id+'\')">管理</button></div>'+
     '<div id="student-'+v.student.id+'" class="'+(selectedStudentId===v.student.id?'':'hidden')+'">';
   v.packages.forEach(function(p){
-    html+='<div class="item"><b>'+esc(p.label)+'</b> '+expiryText(p)+'<div class="small muted">剩 '+p.remaining+'/'+p.total+' 堂｜'+esc(p.startDate)+' 至 '+esc(p.expiryDate)+'｜已凍結 '+p.freezeDaysTotal+'/14 日</div>'+
+    html+='<div class="item"><b>'+esc(p.label)+'</b> '+expiryText(p)+'<div class="small muted">'+(p.cardNumber?'第 '+p.cardNumber+' 次開卡｜':'')+'剩 '+p.remaining+'/'+p.total+' 堂｜'+esc(p.startDate)+' 至 '+esc(p.expiryDate)+'｜已凍結 '+p.freezeDaysTotal+'/14 日</div>'+
       '<div class="actions"><button onclick="freezePackage(\''+p.id+'\')">旅行凍結</button></div></div>';
   });
   html+='<h3>即日改期費 $50</h3>';
@@ -408,7 +408,7 @@ function renderReminders(){
     const msg='你好 '+r.student.name+'，提醒你 Fitness Hero '+r.package.label+' 仲有 '+r.package.remaining+' 堂，將於 '+r.package.expiryDate+' 到期。記得預約上堂用埋佢呀！';
     const link='https://wa.me/852'+r.student.phone+'?text='+encodeURIComponent(msg);
     html+='<div class="item"><div class="row"><div><b>'+esc(r.student.name)+'</b> '+expiryText(r.package)+
-      '<div class="small muted">'+esc(r.package.label)+'｜剩 '+r.package.remaining+' 堂｜到期 '+esc(r.package.expiryDate)+'</div></div>'+
+      '<div class="small muted">'+esc(r.package.label)+(r.package.cardNumber?'｜第 '+r.package.cardNumber+' 次開卡':'')+'｜剩 '+r.package.remaining+' 堂｜到期 '+esc(r.package.expiryDate)+'</div></div>'+
       '<a class="button auto" target="_blank" rel="noopener" href="'+link+'">WhatsApp 提醒</a></div></div>';
   });
   html+='</div>';
