@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fitness Hero 電子套票卡</title>
-  <link rel="apple-touch-icon" href="icon.png">
 <style>
   :root{--orange:#f97316;--dark:#111827;--muted:#6b7280;--line:#e5e7eb;--bg:#f8fafc;--red:#dc2626;--green:#15803d}
   *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang HK","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--dark)}
@@ -277,6 +276,15 @@ async function correctDeduction(ledgerId){
     dashboard=r.dashboard;roster=r.roster;renderAdminPage();showMsg('已更正，加返 1 堂。');
   }catch(e){fail(e);}
 }
+function ownerLabel(owner){
+  return {q:'LaiTing 的客人',m:'MK 的客人',c:'前拍檔的客人'}[owner]||'未設定所屬';
+}
+function ownerOptions(selected){
+  return '<option value=""'+(selected?'':' selected')+'>請揀所屬</option>'+
+    '<option value="q"'+(selected==='q'?' selected':'')+'>LaiTing 的客人</option>'+
+    '<option value="m"'+(selected==='m'?' selected':'')+'>MK 的客人</option>'+
+    '<option value="c"'+(selected==='c'?' selected':'')+'>前拍檔的客人</option>';
+}
 function packageOptions(selected){
   return Object.keys(dashboard.packageTypes).map(function(key){
     const p=dashboard.packageTypes[key];
@@ -289,6 +297,7 @@ function renderStudents(){
     '<div class="small muted">一人一卡，姓名要同報名表寫法一致。</div>'+
     '<label>電話</label><input id="newPhone" inputmode="tel">'+
     '<label>學生密碼（俾學生自己揀，建議 6 位）</label><input id="newPin" inputmode="numeric">'+
+    '<label>所屬（邊位拍檔嘅客人，開卡揀一次）</label><select id="newOwner">'+ownerOptions('')+'</select>'+
     '<label>套票</label><select id="newPackage">'+packageOptions('pack10')+'</select>'+
     '<label>開始日期（通常係第一堂日期）</label><input id="newStart" type="date" value="'+dashboard.today+'">'+
     '<label>備註（可選）</label><input id="newNotes" placeholder="例如 新客試堂">'+
@@ -300,7 +309,7 @@ function renderStudents(){
 }
 function studentAdminHtml(v){
   let html='<div class="item studentItem" data-search="'+esc((v.student.name+' '+v.student.phone).toLowerCase())+'">'+
-    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'</div>'+(v.unpaidFeeTotal>0?'<span class="badge red">未付改期費 $'+v.unpaidFeeTotal+'</span>':'')+'</div>'+
+    '<div class="row"><div><b>'+esc(v.student.name)+'</b><div class="small muted">'+esc(v.student.phone)+'｜剩 '+v.totalRemaining+' 堂'+(v.nextExpiry?'｜到期 '+esc(v.nextExpiry):'')+'</div><div class="small muted">所屬：'+esc(ownerLabel(v.student.owner))+'</div>'+(v.unpaidFeeTotal>0?'<span class="badge red">未付改期費 $'+v.unpaidFeeTotal+'</span>':'')+'</div>'+
     '<button class="auto" onclick="toggleStudent(\''+v.student.id+'\')">管理</button></div>'+
     '<div id="student-'+v.student.id+'" class="'+(selectedStudentId===v.student.id?'':'hidden')+'">';
   v.packages.forEach(function(p){
@@ -315,7 +324,9 @@ function studentAdminHtml(v){
     '<label>課程（可選）</label><select id="feeClass-'+v.student.id+'"><option value="">唔指定</option><option>Ubound</option><option>Jump</option><option>Power</option><option>HIIT</option><option>Super Fit</option></select>'+
     '<label>備註（可選）</label><input id="feeNote-'+v.student.id+'" placeholder="例如 改去星期五">'+
     '<p><button style="width:100%" onclick="addRescheduleFee(\''+v.student.id+'\',\''+esc(v.student.name)+'\')">記錄未付改期費 $50（唔扣堂）</button></p>';
-  html+='<h3>續卡／加套票</h3><select id="renewType-'+v.student.id+'">'+packageOptions('pack10')+'</select>'+
+  html+='<h3>所屬</h3><select id="owner-'+v.student.id+'">'+ownerOptions(v.student.owner||'')+'</select>'+
+    '<p><button style="width:100%" onclick="setStudentOwner(\''+v.student.id+'\')">儲存所屬</button></p>';
+  html+='<h3>續卡／加套票</h3><div class="small muted">所屬：'+esc(ownerLabel(v.student.owner))+'</div><select id="renewType-'+v.student.id+'">'+packageOptions('pack10')+'</select>'+
     '<label>開始日期</label><input id="renewStart-'+v.student.id+'" type="date" value="'+dashboard.today+'">'+
     '<p><button class="primary" style="width:100%" onclick="addPackage(\''+v.student.id+'\')">續卡</button></p>'+
     '<h3>手動扣堂</h3><select id="manualClass-'+v.student.id+'"><option>Ubound</option><option>Jump</option><option>Power</option><option>HIIT</option><option>Super Fit</option></select>'+
@@ -331,10 +342,19 @@ function filterStudents(){
 function toggleStudent(id){selectedStudentId=selectedStudentId===id?'':id;renderStudents();}
 function prefillNewStudent(name){showAdminPage('students');setTimeout(function(){$('newName').value=name;$('newPhone').focus();},50);}
 async function addStudent(){
+  if(!$('newOwner').value){showMsg('請揀所屬（LaiTing／MK／前拍檔嘅客人）。','error');return;}
   try{
-    const r=await call('apiAddStudent',[token,{name:$('newName').value,phone:$('newPhone').value,pin:$('newPin').value,packageType:$('newPackage').value,startDate:$('newStart').value,notes:$('newNotes').value}],event.target);
+    const r=await call('apiAddStudent',[token,{name:$('newName').value,phone:$('newPhone').value,pin:$('newPin').value,owner:$('newOwner').value,packageType:$('newPackage').value,startDate:$('newStart').value,notes:$('newNotes').value}],event.target);
     dashboard=r.dashboard;selectedStudentId=r.student.id;await refreshAdmin();showAdminPage('students');
     showMsg('已幫 '+r.student.name+' 開電子卡。');
+  }catch(e){fail(e);}
+}
+async function setStudentOwner(studentId){
+  const owner=$('owner-'+studentId).value;
+  if(!owner){showMsg('請揀所屬（LaiTing／MK／前拍檔嘅客人）。','error');return;}
+  try{
+    const r=await call('apiSetStudentOwner',[token,studentId,owner],event.target);
+    dashboard=r.dashboard;selectedStudentId=studentId;renderAdminPage();showMsg('已儲存所屬：'+ownerLabel(owner)+'。');
   }catch(e){fail(e);}
 }
 async function addPackage(studentId){
